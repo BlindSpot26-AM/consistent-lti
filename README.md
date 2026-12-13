@@ -1,237 +1,95 @@
-# 🚀 LTI 1.3 Advantage Tool - Full Stack Template
+# Writing Fingerprint
 
-[![CI](https://github.com/paurushrai/lti-1.3-node-nextjs-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/paurushrai/lti-1.3-node-nextjs-starter/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](https://nodejs.org)
-[![Next.js](https://img.shields.io/badge/Next.js-14-black.svg)](https://nextjs.org)
+Writing Fingerprint is a Canvas LTI 1.3 hackathon project that compares a student's new essay with their earlier writing. An instructor can manage the course roster in the LTI settings screen. When a Canvas assignment has the Writing Fingerprint Document Processor attached, a submission is embedded locally, compared with that student's saved writing history, and returned to SpeedGrader as an estimated authorship match. The report includes a calibrated percentage and a plain-language interpretation. A student's first eligible submission becomes a baseline and has no match percentage.
 
-A production-ready, secure, and scalable template for building **LTI 1.3 Advantage** tools using **Node.js (Backend)** and **Next.js (Frontend)**.
+The percentage is a model estimate under an assumed 50% same-author prior. It is not proof of who wrote a document and should not be used alone for an academic misconduct decision. This project is a demo, not a validated disciplinary system.
 
-This project is designed as a starting point for developers who want to integrate custom applications into Learning Management Systems (LMS) like **Canvas**, **Moodle**, **Blackboard**, **D2L Brightspace**, and **Sakai**.
+## How it works
 
-## ✨ Features
+1. An instructor launches the tool from a Canvas course. The server uses the LTI Names and Roles Provisioning (NRP) service to load active learners into Supabase and marks the course onboarded. Later launches refresh the roster when NRP is available; an already onboarded course can use its stored roster if refresh fails.
+2. The instructor's course screen reads that course's Supabase roster. They can add students by LTI user ID, edit names, remove students, and restore them. Removal preserves past submissions and profiles and prevents new scoring for that student while removed.
+3. A signed Canvas submission notice identifies the course, student, assignment, submission, and document. The Document Processor accepts Canvas text entries, TXT, text-based PDF, and DOCX, with a 5 MB file limit, 16,000 extracted-character limit, and an 80-word minimum.
+4. The local Python inference service turns the essay into a 768-dimensional vector. The Node server retrieves the student's prior vectors from Supabase, excludes the current assignment, and averages the highest 20 cosine similarities to prior essays.
+5. The calibrated score is saved with the submission embedding. Student profiles in Supabase hold a normalized centroid and the individual essay vectors. The original essay text is not stored in Supabase. A report summary is saved in the LTI server's PostgreSQL database and posted to Canvas SpeedGrader. **View Report** opens the full report through a signed LTI launch.
 
-- **LTI 1.3 Core Standard**: Implements the full OIDC security handshake.
-- **Dynamic Registration**: Supports the LTI Dynamic Registration standard for one-click installation.
-- **Microservice Architecture**:
-  - **Backend**: Node.js, Express, `ltijs` (Provider), PostgreSQL.
-  - **Frontend**: Next.js 14 (App Router), React, Tailwind CSS.
-- **Secure Authentication**: Uses the "LTIaaS" token strategy to authenticate the frontend with the backend without relying on 3rd-party cookies (critical for Safari/Chrome privacy sandboxes).
-- **PostgreSQL Database**: Persists platform registrations and cryptographic keys.
-- **Docker Ready**: Includes `docker-compose` for instant local development.
+The app has three parts: `lti-server/` (Node, `ltijs`, Canvas services, Supabase, and report delivery), `ui-client/` (Next.js instructor settings and review UI), and `SBERT fine-tuned/` (training scripts, saved models, metrics, and the local inference service). Docker Compose runs the Node server, UI, and its PostgreSQL database; the Python model service runs on the host at port 4010.
 
----
+## Model development
 
-## 🏗 Architecture
+The starting point was [AnnaWegmann/Style-Embedding](https://huggingface.co/AnnaWegmann/Style-Embedding), a Sentence Transformers style encoder that produces 768-dimensional embeddings. The local base snapshot is pinned to revision `d7d0f5ca829316a8f5695e49dfce80b86db5e76c`. All project fine-tuning and evaluation used the local writing archive with student-disjoint train, validation, and test splits. The preparation script excluded essays under 80 words, removed exact duplicate chunks, and made cross-essay positive pairs from the same writer. The source archive contains 997 essays; the v2 essay-history evaluation had 224 training, 28 validation, and 24 test writers with enough usable essays for that task. See [`AGENT_SPEC.md`](SBERT%20fine-tuned/AGENT_SPEC.md) and [`summary.json`](SBERT%20fine-tuned/ies-writing-archive-data/summary.json).
 
-The tool is split into two separate applications to decouple the _LTI Security Provider_ from the _User Interface_.
+### v1: chunk-pair fine-tuning
 
-1.  **LTI Server (`/lti-server`) runs on Port 4000**
-    - Handles the LTI 1.3 OIDC Login and Launch.
-    - Validates JWT signatures from the LMS.
-    - Issues a specialized short-lived token (`ltik`) to the frontend.
-    - api endpoints (`/api/me`) to serve user context.
+[`train.py`](SBERT%20fine-tuned/train.py) fine-tuned the base encoder on positive pairs of chunks from different essays by the same writer. Multiple Negatives Ranking Loss used other writers in the batch as negatives. Training ran for three epochs on Apple Silicon MPS with BF16, a 256-token input limit, batch size 8, gradient accumulation 4, and learning rate `2e-5`. The checkpoint with the highest validation ROC-AUC became `models/academic-style-v1`. Its original validation chunk cutoff was **0.4433**.
 
-2.  **UI Client (`/ui-client`) runs on Port 3000**
-    - A standard Next.js application.
-    - Receives the `ltik` in the URL query params.
-    - Calls the backend APIs using `Authorization: Bearer <ltik>` to get data.
+### v2: train and score whole essays
 
----
+The application compares whole submissions, so [`train_v2.py`](SBERT%20fine-tuned/train_v2.py) continued training from v1 using the essay representation used at inference: encode chunks, L2-normalize each chunk, average them, and L2-normalize the resulting essay vector. The training objective compared essays by the same writer against different-writer essays; half the sampled negatives were close in topic. It updated the encoder's last block and selected the checkpoint at step 70 using validation performance under the same genuine-essay flag budget as v1. The saved model is `models/academic-style-v2`. At inference, an essay is compared with up to 20 highest-scoring prior essays from the claimed writer. The v2 validation cutoff for that score was **0.4396**. The application reports a probability rather than displaying a threshold decision.
 
-## 🚀 Quick Start (Local Development)
+### Calibrated v2: turn a score into a percentage
 
-### 1. Prerequisites
+[`calibrate_v2.py`](SBERT%20fine-tuned/calibrate_v2.py) fitted a logistic mapping from v2 essay-to-history cosine scores to same-author probabilities using the student-disjoint validation split. Class weights give same-author and different-author cases equal total weight, representing a **50% same-author prior**. The fit is saved in `models/academic-style-v2/probability_calibration.json` and used by the local inference service and report. Calibration changes the meaning of the displayed number; because it is a monotonic mapping, it does not improve ROC-AUC or change which examples rank above others. Real-world probabilities depend on the actual prior and on whether new essays resemble the evaluation data.
 
-- Docker & Docker Compose
-- Node.js (v18+)
-- **Ngrok** (or similar): LTI tools **MUST** run over HTTPS. You cannot develop on `localhost` without a tunnel.
+## Held-out results
 
-### 2. Clone & Install
+The test below uses essay embeddings compared with a claimed writer's history. Different-author cases are simulated by comparing an authentic essay with other writers' histories; they are not observed cases of unoriginal work. There were **59 same-author** and **1,357 different-author** comparisons in the held-out test set. A *false alarm* means an authentic essay was flagged as a mismatch; a *miss* means a different-author comparison passed. Each displayed rate uses that model's validation-selected operating point, with v1 using its original `0.4433` cutoff and v2 selected under v1's validation false-alarm budget.
 
-```bash
-git clone https://github.com/paurushrai/lti-1.3-node-nextjs-starter.git
-cd lti-1.3-node-nextjs-starter
+| Model | Test ROC-AUC | Test equal-error rate | False alarms | Different-author misses |
+| --- | ---: | ---: | ---: | ---: |
+| Unmodified Style-Embedding base | 0.684 | 34.5% | 30.5% | 38.4% |
+| v1, with whole-essay averaging | 0.947 | 12.8% | 1.7% | 32.0% |
+| v2, with whole-essay training and averaging | **0.949** | 13.6% | **1.7%** | **26.9%** |
 
-# Install dependencies (if you want to run locally without docker for debugging)
-cd lti-server && npm install
-cd ../ui-client && npm install
-```
+In this test, v2 raised ROC-AUC by **0.266** over the unmodified base model. Compared with v1 at the displayed operating points, v2 kept the same observed false-alarm rate (1 of 59 genuine essays) and reduced different-author misses from **434/1,357 to 365/1,357**, a **5.1 percentage point** drop. The equal-error rate did not improve from v1 to v2; the practical gain is at the chosen low-false-alarm operating point. The detailed results are in [`pooled_model_comparison.json`](SBERT%20fine-tuned/metrics/pooled_model_comparison.json) and [`v2_training_report.json`](SBERT%20fine-tuned/metrics/v2_training_report.json). Earlier chunk-pair results are in [`final_report.json`](SBERT%20fine-tuned/metrics/final_report.json); they use a different scoring unit and should not be compared directly with this table.
 
-### 3. Setup Environment Variables
+On the same held-out essay-history comparisons, calibration reduced the class-balanced Brier score from **0.1036** when raw cosine was treated as a probability to **0.0966**. Log loss fell from **0.3427 to 0.3199**. ROC-AUC remained **0.949** before and after calibration. See [`v2_probability_calibration.json`](SBERT%20fine-tuned/metrics/v2_probability_calibration.json). These results are from one local dataset and split; the displayed percentages have not been validated as probabilities for a real school population.
 
-Copy the example environment file for the server.
+## Run the local demo
+
+### Requirements
+
+- Docker and Docker Compose for the UI, LTI server, and PostgreSQL
+- Python 3.12 and the locked environment in `SBERT fine-tuned/.venv` for local inference
+- The saved `models/academic-style-v2` model and its probability calibration file
+- A Canvas instance with an LTI 1.3 developer key, Document Processor support, and a route to the tool's gateway at port 3000
+- Supabase project with the `courses`, `students`, `submissions`, and `student_profiles` tables used by the server
+
+From the repository root, create `lti-server/.env` from `lti-server/.env.example` and make the root `.env` point to it (the current local setup uses a symlink). Set `LTI_KEY`, `UI_URL`, `SERVER_URL`, `LMS_ISSUER_URL`, `LMS_CLIENT_ID`, `LMS_AUTH_URL`, `LMS_TOKEN_URL`, `LMS_KEYSET_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`. Set `INFERENCE_TOKEN` to the same secret held in `SBERT fine-tuned/.inference-token`. Keep the Supabase secret and inference token out of source control. `UI_URL` and `SERVER_URL` must be the Canvas-reachable gateway URL. For local Canvas Docker, the gateway is typically `http://canvas.docker:3000`; for a remote LMS, use a public HTTPS gateway.
+
+Start inference in one terminal:
 
 ```bash
-cp lti-server/.env.example lti-server/.env
+cd "SBERT fine-tuned"
+.venv/bin/python inference_service.py
 ```
 
-Open `lti-server/.env` and update the `LTI_KEY` with a strong random string.
-
-```env
-LTI_KEY=YOUR_SUPER_SECRET_RANDOM_STRING_HERE
-```
-
-### 4. Start the Tunnel (Critical Step)
-
-Start Ngrok to expose the **Next.js gateway (Port 3000)**. This is the single
-public entry point: the LMS hits `/lti/*` on the tunnel and Next.js proxies those
-requests to the backend, while `/api/*` calls are proxied the same way.
+Start the app from the repository root in another terminal:
 
 ```bash
-ngrok http 3000
+docker compose up -d --build
 ```
 
-_Take note of your https URL (e.g., `https://abcd-123.ngrok-free.app`)._
+The UI is on host port 3000, the LTI server on host port 4000, and PostgreSQL on host port 5435. Docker reaches host inference through `host.docker.internal:4010`. Keep the inference process running while Canvas submissions are processed.
 
-Update `lti-server/.env` with your Ngrok URL. Set **both** variables to the same
-tunnel URL — `UI_URL` is where the backend redirects after launch, and
-`SERVER_URL` is the base URL advertised during Dynamic Registration:
+### Canvas setup and demo flow
 
-```env
-UI_URL=https://abcd-123.ngrok-free.app
-SERVER_URL=https://abcd-123.ngrok-free.app
-```
+Configure the LTI key with `/lti/login` as the login URL, `/lti/launch` as the redirect URI, and `/lti/keys` as the keyset URL on the gateway. Enable the course navigation and `ActivityAssetProcessor` placements. The latter uses an `LtiDeepLinkingRequest` to `/lti/launch`. Grant the Document Processor scopes `noticehandlers`, `asset.readonly`, and `report` under `https://purl.imsglobal.org/spec/lti/scope/`. Enable **Can retrieve user data associated with the context the tool is installed in** for NRP, and include `canvas_course_id=$Canvas.course.id` as a custom field.
 
-### 5. Run with Docker
+Launch the course tool as an instructor to see the Supabase-backed roster. Add a Canvas text-entry or file-upload assignment, select **Add Document Processing App**, attach **Writing Fingerprint**, and save. Submit at least two eligible essays for the same student on different assignments: the first creates a baseline; the next produces an estimated authorship match in SpeedGrader. Open **View Report** for the percentage, interpretation, number of prior samples, and model caveat. Existing submissions are not backfilled automatically.
 
-```bash
-docker-compose up --build
-```
+The Document Processor verifies signed Canvas notices and only fetches assets from permitted Canvas service origins. If Canvas reaches its notice or asset service at a different origin from its registered OAuth endpoints, configure `CANVAS_LTI_SERVICE_ORIGIN`, `CANVAS_ASSET_STORAGE_ORIGIN`, and, if needed, `DOCUMENT_PROCESSOR_NOTICE_URL`. The local Docker-specific host mapping is in `docker-compose.override.yml`.
 
-- **Frontend (gateway)**: `http://localhost:3000` (and your Ngrok URL)
-- **Backend**: `http://localhost:4000`
-- **Database**: PostgreSQL on host port `5435` (container port `5432`)
+## Repository map
 
----
+- `lti-server/src/backend.js`: Supabase course, roster, submission, and profile operations
+- `lti-server/src/documentProcessor.js`: Canvas notice verification, document extraction, and report delivery
+- `ui-client/app/app/page.tsx`: instructor roster settings and the authenticated review view
+- `SBERT fine-tuned/prepare_data.py`, `train.py`, `train_v2.py`, `calibrate_v2.py`: local data and model pipeline
+- `SBERT fine-tuned/inference_service.py`: authenticated host-side embedding service
+- `SBERT fine-tuned/metrics/`: saved evaluations; aggregate results only
 
-## 🔌 LMS Configuration
+The training archive contains student writing and is local project data. Do not publish raw essays, student identifiers, Supabase keys, or stored embeddings with a demo or model release.
 
-You can register this tool in your LMS using **Dynamic Registration** (easiest) or **Manual Configuration**.
+## License
 
-### Option A: Dynamic Registration (Canvas / Moodle 4.0+)
-
-1.  **Registration URL**: `https://<your-ngrok-domain>/lti/register`
-2.  Paste this URL into the "Dynamic Registration" field in your LMS.
-    - **Canvas**: Admin > Developer Keys > + Account > LTI 1.3 > "Method: Dynamic Registration".
-    - **Moodle**: Site Admin > Plugins > External Tool > Manage Tools > Paste URL in "Tool URL".
-3.  The tool will automatically exchange keys and configure itself.
-4.  Refresh the page, and the tool is ready to use!
-
-### Option B: Manual Configuration
-
-If your LMS doesn't support dynamic registration:
-
-1.  **Login URL**: `https://<your-ngrok-domain>/lti/login`
-2.  **Redirect URI**: `https://<your-ngrok-domain>/lti/launch`
-3.  **Deep Linking URL**: `https://<your-ngrok-domain>/lti/deeplink` (optional)
-4.  **Public Keys (JWK)**: `https://<your-ngrok-domain>/lti/keys`
-
-After creating the key in the LMS, you must tell the **LTI Server** about it. You can do this by setting the ENV variables in `docker-compose.yml` or `.env` and restarting the server:
-
-```env
-LMS_ISSUER_URL=https://canvas.instructure.com
-LMS_CLIENT_ID=10000000000001
-LMS_AUTH_URL=https://canvas.instructure.com/api/lti/authorize_redirect
-LMS_TOKEN_URL=https://canvas.instructure.com/login/oauth2/token
-LMS_KEYSET_URL=https://canvas.instructure.com/api/lti/security/jwks
-```
-
----
-
-## Canvas Document Processor
-
-Enable Canvas's Document Processor feature and add the `ActivityAssetProcessor`
-placement to the existing LTI key. Use `LtiDeepLinkingRequest` and set its
-target link URI to the tool's existing `/lti/launch` URL. Grant these scopes:
-
-- `https://purl.imsglobal.org/spec/lti/scope/noticehandlers`
-- `https://purl.imsglobal.org/spec/lti/scope/asset.readonly`
-- `https://purl.imsglobal.org/spec/lti/scope/report`
-
-From a Canvas text-entry or file-upload assignment, choose **Add Document
-Processing App**, select **Writing Fingerprint**, and save the assignment.
-When a student submits in Canvas, the tool verifies the signed submission
-notice, fetches the document, and posts a report to the assignment's
-**SpeedGrader** panel. Report previews are visible to instructors and carry
-zero priority. **View Report** opens a signed LTI launch with additional detail.
-The tool stores report summaries in its PostgreSQL database.
-
-### Supabase course and submission records
-
-Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the root `.env` used by
-Docker Compose. Keep the secret key on the server only. In the Canvas LTI
-developer key, enable **Can retrieve user data associated with the context the
-tool is installed in** for Names and Roles Provisioning (NRP). Add
-`canvas_course_id=$Canvas.course.id` as a custom field.
-
-On the first instructor course launch or Document Processor attachment, the
-server reads every NRP roster page, upserts active learners into `students`,
-and marks the linked `courses` row onboarded after the roster is saved. A
-failed roster fetch leaves the course incomplete so a later launch can retry.
-A signed submission notice also registers a learner added after onboarding.
-New submissions for assignments with the Document Processor attached are
-recorded from signed Canvas notices. Each asset is linked to its course,
-student, assignment, and submission ID; retries upsert the same record. The
-record includes word count but does not store the essay text. `embedding`
-remains null until inference is connected. The existing example model output
-and report flow remain available. Existing Canvas submissions are not
-backfilled automatically.
-
-The current model is a test stub. The report shows a demo score when Supabase
-has matching writing history, or a test status when history is unavailable.
-The processor supports Canvas text entries, TXT, text-based PDFs, and DOCX
-files up to 5 MB and 16,000 extracted characters.
-
-Canvas must be able to reach the tool's public keys and
-`/lti/document-processor/notices` endpoint. The notice URL defaults to
-`SERVER_URL` plus that path. In a local Docker setup,
-`DOCUMENT_PROCESSOR_NOTICE_URL` can point to the exact address Canvas reaches.
-`CANVAS_LTI_SERVICE_ORIGIN` allows a Canvas service origin when it differs
-from the registered OAuth endpoints, and `CANVAS_ASSET_STORAGE_ORIGIN` allows
-a separate HTTPS origin for signed asset download redirects.
-
-## 🛠 Development Guide
-
-### The "LTIaaS" Token Flow
-
-This template uses a "Stateless" approach for the UI:
-
-1.  **Launch**: LMS POSTs to `/lti/launch`.
-2.  **Redirect**: Server validates launch and redirects to `/app?ltik=JWT_TOKEN`.
-3.  **Hydrate**: Client reads `ltik` from URL query params.
-4.  **Data Fetching**: Client sends `Authorization: Bearer <ltik>` to `/api/me`.
-    - _Note: This avoids "Third Party Cookie" issues known as the "Partitioning" problem in Safari/Chrome Incognito._
-
-### Modifying the UI
-
-Edit `ui-client/app/page.tsx` to change the main view.
-The user context (Name, Email, Course ID, Roles) is automatically fetched in the `useEffect` hook.
-
-### Modifying the LTI Logic
-
-Edit `lti-server/src/index.js` to change how launches are handled or to add new API routes.
-
----
-
-## 📁 Project Structure
-
-```
-.
-├── lti-server/        # Node.js + Express + ltijs LTI 1.3 provider
-│   └── src/index.js   # OIDC handshake, launch callback, /api/me, dynamic registration
-├── ui-client/         # Next.js 14 (App Router) frontend
-│   ├── app/page.tsx   # Landing page
-│   ├── app/app/page.tsx  # Authenticated launch view (reads ltik, calls /api/me)
-│   └── middleware.ts  # CSP / frame-ancestors so the tool renders in an LMS iframe
-└── docker-compose.yml # Postgres + lti-server + ui-client
-```
-
-## 🤝 Contributing
-
-Contributions are welcome — see [CONTRIBUTING.md](./CONTRIBUTING.md). Please open
-an issue before large changes, and keep the template small and easy to fork.
-
-## 📄 License
-
-[MIT](./LICENSE). Feel free to use this as a boilerplate for your commercial or open-source projects.
+The application code is covered by [MIT](LICENSE). The local writing archive has separate source terms; consult its accompanying README before redistributing it.

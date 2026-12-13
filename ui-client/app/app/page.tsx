@@ -3,16 +3,20 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Assignment,
   DetectionResult,
   LtiUser,
   StudentSubmission,
 } from "./types";
 import { ltiFetch } from "./lib/ltiFetch";
-import TopBar from "./components/TopBar";
-import StudentRoster from "./components/StudentRoster";
 import SubmissionViewer from "./components/SubmissionViewer";
 import DetectionPanel from "./components/DetectionPanel";
+
+type RosterStudent = {
+  id: string;
+  lti_user_id: string;
+  display_name: string | null;
+  roster_enabled: boolean;
+};
 
 function LtiAppContent() {
   const searchParams = useSearchParams();
@@ -22,7 +26,12 @@ function LtiAppContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [roster, setRoster] = useState<RosterStudent[]>([]);
+  const [newName, setNewName] = useState("");
+  const [newId, setNewId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
@@ -44,15 +53,9 @@ function LtiAppContent() {
           setSelectedAssignmentId(me.targetAssignmentId);
           return;
         }
+        setRoster(await ltiFetch<RosterStudent[]>("/api/roster", ltik));
+        return;
 
-        const assignmentList = await ltiFetch<Assignment[]>(
-          "/api/assignments",
-          ltik
-        );
-        setAssignments(assignmentList);
-        if (assignmentList.length > 0) {
-          setSelectedAssignmentId(assignmentList[0].id);
-        }
       } catch (err: unknown) {
         const message =
           err instanceof Error ? err.message : "Unauthorized or session expired";
@@ -102,6 +105,58 @@ function LtiAppContent() {
     loadSubmissions();
   }, [selectedAssignmentId, ltik, user?.targetStudentId]);
 
+  const addStudent = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!newId.trim() || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      await ltiFetch<RosterStudent>("/api/roster", ltik, {
+        method: "POST",
+        body: JSON.stringify({ ltiUserId: newId.trim(), displayName: newName.trim() }),
+      });
+      setRoster(await ltiFetch<RosterStudent[]>("/api/roster", ltik));
+      setNewId("");
+      setNewName("");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not add student");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setStudentEnabled = async (student: RosterStudent, enabled: boolean) => {
+    setSaving(true);
+    setError("");
+    try {
+      await ltiFetch<RosterStudent>(`/api/roster/${student.id}`, ltik, {
+        method: "PATCH", body: JSON.stringify({ enabled }),
+      });
+      setRoster(await ltiFetch<RosterStudent[]>("/api/roster", ltik));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not update roster");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveStudentName = async (student: RosterStudent) => {
+    if (!editName.trim() || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      await ltiFetch<RosterStudent>(`/api/roster/${student.id}`, ltik, {
+        method: "PATCH", body: JSON.stringify({ displayName: editName.trim() }),
+      });
+      setRoster(await ltiFetch<RosterStudent[]>("/api/roster", ltik));
+      setEditingId(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not update name");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleRunDetection = async () => {
     const current = submissions.find(
       (s: StudentSubmission) => s.studentId === selectedStudentId
@@ -147,7 +202,7 @@ function LtiAppContent() {
     );
   }
 
-  if (error) {
+  if (error && !user) {
     return (
       <div style={{ padding: "2rem" }}>
         <div
@@ -188,40 +243,56 @@ function LtiAppContent() {
     );
   }
 
+  const active = roster.filter((student) => student.roster_enabled);
+  const removed = roster.filter((student) => !student.roster_enabled);
+  const buttonStyle: React.CSSProperties = {
+    background: "#fff", border: "1px solid #888", borderRadius: 4,
+    color: "#111", padding: "0.4rem 0.7rem", cursor: "pointer",
+  };
+  const inputStyle: React.CSSProperties = {
+    border: "1px solid #999", borderRadius: 4, color: "#111", background: "#fff",
+    padding: "0.5rem", width: "100%", maxWidth: 340,
+  };
   return (
-    <div className="lti-shell">
-      <TopBar
-        courseTitle={user?.context?.title || "Canvas Course"}
-        assignments={assignments}
-        selectedAssignmentId={selectedAssignmentId}
-        onSelectAssignment={setSelectedAssignmentId}
-      />
-
-      <div className="workspace-grid">
-        <StudentRoster
-          submissions={submissions}
-          selectedStudentId={selectedStudentId}
-          onSelectStudent={(id) => {
-            setSelectedStudentId(id);
-            setActiveSegmentId(null);
-          }}
-        />
-
-        <SubmissionViewer
-          submission={selectedSubmission}
-          activeSegmentId={activeSegmentId}
-          onSelectSegment={setActiveSegmentId}
-        />
-
-        <DetectionPanel
-          submission={selectedSubmission}
-          isScanning={isScanning}
-          activeSegmentId={activeSegmentId}
-          onRunDetection={handleRunDetection}
-          onSelectSegment={setActiveSegmentId}
-        />
+    <main style={{ minHeight: "100vh", background: "#fff", color: "#111", padding: "1.5rem", lineHeight: 1.5 }}>
+      <div style={{ maxWidth: 760, margin: "0 auto" }}>
+        <h1 style={{ fontSize: "1.5rem", marginBottom: "0.25rem" }}>Writing Fingerprint settings</h1>
+        <p style={{ color: "#555", marginBottom: "1.5rem" }}>{user?.context?.title || "Course"} · Instructor roster</p>
+        {error && <p role="alert" style={{ color: "#a00", marginBottom: "1rem" }}>{error}</p>}
+        <section aria-labelledby="active-roster-heading">
+          <h2 id="active-roster-heading" style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>Current roster ({active.length})</h2>
+          <p style={{ color: "#555", marginBottom: "0.75rem" }}>Students loaded for this course in Supabase. Removed students keep their past writing samples.</p>
+          {active.length === 0 ? <p>No students are currently active.</p> : (
+            <div style={{ borderTop: "1px solid #ddd" }}>
+              {active.map((student) => <div key={student.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", padding: "0.7rem 0", borderBottom: "1px solid #ddd" }}>
+                <div><strong>{student.display_name || "Unnamed student"}</strong><div style={{ color: "#666", fontSize: "0.85rem", overflowWrap: "anywhere" }}>LTI ID: {student.lti_user_id}</div>
+                  {editingId === student.id && <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.4rem" }}><input aria-label={`Name for ${student.lti_user_id}`} value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={255} style={inputStyle} /><button type="button" disabled={saving || !editName.trim()} onClick={() => saveStudentName(student)} style={buttonStyle}>Save</button></div>}
+                </div>
+                <div style={{ display: "flex", gap: "0.4rem" }}><button type="button" disabled={saving} onClick={() => { setEditingId(student.id); setEditName(student.display_name || ""); }} style={buttonStyle}>Edit name</button><button type="button" disabled={saving} onClick={() => setStudentEnabled(student, false)} style={buttonStyle}>Remove</button></div>
+              </div>)}
+            </div>
+          )}
+        </section>
+        <section aria-labelledby="add-heading" style={{ marginTop: "2rem" }}>
+          <h2 id="add-heading" style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>Add a student</h2>
+          <p style={{ color: "#555", marginBottom: "0.75rem" }}>Use the student’s LTI user ID from Canvas so submissions link to the right profile.</p>
+          <form onSubmit={addStudent} style={{ display: "grid", gap: "0.7rem" }}>
+            <label>Student name <span style={{ color: "#666" }}>(optional)</span><br /><input value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={255} style={inputStyle} /></label>
+            <label>LTI user ID<br /><input required value={newId} onChange={(event) => setNewId(event.target.value)} maxLength={255} style={inputStyle} /></label>
+            <div><button type="submit" disabled={saving} style={buttonStyle}>{saving ? "Saving…" : "Add student"}</button></div>
+          </form>
+        </section>
+        {removed.length > 0 && <section aria-labelledby="removed-heading" style={{ marginTop: "2rem" }}>
+          <h2 id="removed-heading" style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>Removed students ({removed.length})</h2>
+          <div style={{ borderTop: "1px solid #ddd" }}>
+            {removed.map((student) => <div key={student.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", padding: "0.7rem 0", borderBottom: "1px solid #ddd" }}>
+              <div><strong>{student.display_name || "Unnamed student"}</strong><div style={{ color: "#666", fontSize: "0.85rem", overflowWrap: "anywhere" }}>LTI ID: {student.lti_user_id}</div></div>
+              <button type="button" disabled={saving} onClick={() => setStudentEnabled(student, true)} style={buttonStyle}>Restore</button>
+            </div>)}
+          </div>
+        </section>}
       </div>
-    </div>
+    </main>
   );
 }
 

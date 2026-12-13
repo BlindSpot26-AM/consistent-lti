@@ -214,6 +214,15 @@ function extractText(data, format) {
   });
 }
 
+function authorshipSentence(probability, studentName) {
+  const name = studentName || "this student";
+  if (probability >= 0.9) return `This submission is estimated to be very likely written by ${name}.`;
+  if (probability >= 0.7) return `This submission is estimated to be likely written by ${name}.`;
+  if (probability <= 0.1) return `This submission is estimated to be very unlikely written by ${name}.`;
+  if (probability <= 0.3) return `This submission is estimated to be unlikely written by ${name}.`;
+  return `The estimate is inconclusive about whether ${name} wrote this submission.`;
+}
+
 async function processAsset(asset, url, getAssetToken, metadata) {
   const contentType = String(asset.content_type).split(";")[0].trim().toLowerCase();
   const format = Object.hasOwn(assetFormats, contentType) ? assetFormats[contentType] : null;
@@ -243,24 +252,16 @@ async function processAsset(asset, url, getAssetToken, metadata) {
     throw new AssetProblem("ASSET_TOO_LARGE", "Extracted text exceeds the 16,000-character limit.");
   }
 
-  if (configured()) await recordSubmission({ ...metadata, ltiAssetId: asset.asset_id, text });
-
-  if (!hasWritingHistoryConfiguration()) {
-    await embed(text);
-    return { result: "Test processed", comment: "The test embedding ran. Writing history is unavailable." };
+  if (text.trim().split(/\s+/).length < 80) {
+    throw new AssetProblem("ASSET_TOO_SMALL", "At least 80 words are required for writing comparison.");
   }
-  const result = await compareWriting({
-    issuer: metadata.issuer,
-    studentId: metadata.ltiUserId,
-    courseId: metadata.ltiCourseId,
-    text,
-  });
-  return result.consistencyScore === null
-    ? { result: "No history", comment: "No past writing samples were available for comparison." }
-    : {
-        result: `Test ${result.consistencyScore}%`,
-        comment: `Test embedding compared with ${result.comparedSubmissions} past writing samples.`,
-      };
+  const result = await recordSubmission({ ...metadata, ltiAssetId: asset.asset_id, text });
+  if (!result) throw new Error("Supabase is not configured");
+  return result.probability === null
+    ? { result: "Baseline saved", comment: "The trained v2 model saved this writing sample. No earlier assignment is available for comparison." }
+    : { result: `Estimated authorship match: ${Math.round(result.probability*100)}%`,
+        comment: `${authorshipSentence(result.probability, result.studentName)} Calibrated v2 estimate using ${result.comparedSubmissions} prior samples and a 50% same-author prior. This estimate is not proof of authorship.` };
+
 }
 
 async function processNotice({ payload, platform }, store) {
@@ -298,7 +299,7 @@ async function processNotice({ payload, platform }, store) {
     const report = {
       assetId: asset.asset_id,
       type: reportType,
-      title: "Writing Fingerprint (test)",
+      title: "Writing Fingerprint",
       timestamp,
       priority: 0,
       processingProgress: "Processed",
@@ -416,7 +417,7 @@ function registerDocumentProcessor(lti, databaseOptions) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Writing Fingerprint report</title>
 <main>
-  <h1>Writing Fingerprint (test)</h1>
+  <h1>Writing Fingerprint</h1>
   <h2>${escapeHtml(report.result)}</h2>
   <p>${escapeHtml(report.comment)}</p>
 </main>

@@ -6,7 +6,8 @@ const lti = require("ltijs").Provider;
 const Database = require("ltijs-sequelize");
 const { consistencyHandler } = require("./consistency");
 const { registerDocumentProcessor } = require("./documentProcessor");
-const { onboardInstructorCourse } = require("./backend");
+const { onboardInstructorCourse, courseIdFromToken, listCourseStudents,
+  addCourseStudent, updateCourseStudent } = require("./backend");
 
 // Database configuration
 const dbOptions = {
@@ -153,6 +154,69 @@ const setup = async () => {
     });
   });
 
+  const instructorRole = "http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor";
+  function rosterContext(res) {
+    const token = res.locals.token;
+    if (!token) return { status: 401, error: "Unauthorized" };
+    if (!token.platformContext?.roles?.includes(instructorRole)) {
+      return { status: 403, error: "Instructor access required" };
+    }
+    try {
+      return { issuer: token.iss, courseId: courseIdFromToken(token) };
+    } catch {
+      return { status: 400, error: "Course context is missing" };
+    }
+  }
+
+  lti.app.get("/api/roster", async (req, res) => {
+    const context = rosterContext(res);
+    if (context.error) return res.status(context.status).json({ error: context.error });
+    try {
+      return res.json(await listCourseStudents(context.issuer, context.courseId));
+    } catch (error) {
+      console.error("Roster list failed:", error);
+      return res.status(502).json({ error: "Could not load course roster" });
+    }
+  });
+
+  lti.app.post("/api/roster", async (req, res) => {
+    const context = rosterContext(res);
+    if (context.error) return res.status(context.status).json({ error: context.error });
+    const ltiUserId = typeof req.body?.ltiUserId === "string" ? req.body.ltiUserId.trim() : "";
+    const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
+    if (!ltiUserId || ltiUserId.length > 255 || displayName.length > 255) {
+      return res.status(400).json({ error: "A valid LTI user ID is required" });
+    }
+    try {
+      return res.status(201).json(await addCourseStudent(context.issuer, context.courseId, ltiUserId, displayName));
+    } catch (error) {
+      console.error("Roster add failed:", error);
+      return res.status(502).json({ error: "Could not add student" });
+    }
+  });
+
+  lti.app.patch("/api/roster/:studentId", async (req, res) => {
+    const context = rosterContext(res);
+    if (context.error) return res.status(context.status).json({ error: context.error });
+    const enabled = req.body?.enabled;
+    const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : null;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.studentId) ||
+        (typeof enabled !== "boolean" && displayName === null) ||
+        (displayName !== null && (!displayName || displayName.length > 255))) {
+      return res.status(400).json({ error: "Invalid roster change" });
+    }
+    try {
+      const student = await updateCourseStudent(context.issuer, context.courseId, req.params.studentId, {
+        ...(typeof enabled === "boolean" ? { roster_enabled: enabled } : {}),
+        ...(displayName !== null ? { display_name: displayName } : {}),
+      });
+      return student ? res.json(student) : res.status(404).json({ error: "Student not found in this course" });
+    } catch (error) {
+      console.error("Roster update failed:", error);
+      return res.status(502).json({ error: "Could not update student" });
+    }
+  });
+
   // 2. Get Assignments for the launched Canvas course
   lti.app.get("/api/assignments", async (req, res) => {
     if (!res.locals.token) {
@@ -228,58 +292,8 @@ const setup = async () => {
     }
   });
 
-  // 4. Run Fine-Tuned sBERT Detection on Demand
-  lti.app.post("/api/detect", async (req, res) => {
-    if (!res.locals.token) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
-
-    const { text } = req.body;
-    if (!text) {
-      return res.status(400).json({ error: "Missing submission text" });
-    }
-
-    const pythonBin = path.resolve(
-      __dirname,
-      "../../SBERT fine-tuned/.venv/bin/python",
-    );
-    const scriptPath = path.resolve(
-      __dirname,
-      "../../SBERT fine-tuned/predict.py",
-    );
-
-    execFile(pythonBin, [scriptPath, text], (error, stdout, stderr) => {
-      if (error) {
-        console.warn("⚠️ Python sBERT fallback triggered:", stderr || error.message);
-        const firstSentenceEnd = Math.min(text.length, 85);
-        return res.json({
-          overallScore: 78.5,
-          label: "Likely AI",
-          segments: [
-            {
-              id: "seg-fallback-1",
-              startIndex: 0,
-              endIndex: firstSentenceEnd,
-              text: text.slice(0, firstSentenceEnd),
-              score: 0.85,
-              reason: "Demo fallback (connect Python environment for live sBERT)",
-            },
-          ],
-          scannedAt: new Date().toISOString(),
-        });
-      }
-
-      try {
-        const parsed = JSON.parse(stdout.trim());
-        return res.json(parsed);
-      } catch (parseErr) {
-        console.error("Invalid JSON from sBERT script:", stdout);
-        return res
-          .status(500)
-          .json({ error: "Invalid response format from sBERT model" });
-      }
-    });
-  });
+  // Authenticated authorship comparison requires an LTI student subject.
+  lti.app.post("/api/detect", consistencyHandler(lti));
 
   lti.app.post("/api/consistency", consistencyHandler(lti));
 

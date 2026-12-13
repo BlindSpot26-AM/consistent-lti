@@ -8,34 +8,15 @@ const rolePrefix = "http://purl.imsglobal.org/vocab/lis/v2/membership#";
 const learnerRole = `${rolePrefix}Learner`;
 const instructorRole = `${rolePrefix}Instructor`;
 
-function embed(text) {
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      "python3",
-      [path.join(__dirname, "inference.py")],
-      { timeout: 5000, maxBuffer: 64 * 1024 },
-      (error, stdout) => {
-        if (error) return reject(error);
-        try {
-          const vector = JSON.parse(stdout);
-          if (
-            !Array.isArray(vector) ||
-            vector.length !== dimension ||
-            !vector.every(Number.isFinite) ||
-            !vector.some((value) => value !== 0)
-          ) {
-            throw new Error("Invalid embedding");
-          }
-          resolve(vector);
-        } catch (parseError) {
-          reject(parseError);
-        }
-      },
-    );
-    child.stdin.on("error", reject);
-    child.stdin.end(text, "utf8");
+async function infer(text) {
+  const response = await fetch(process.env.INFERENCE_URL, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.INFERENCE_TOKEN}` },
+    body: JSON.stringify({ text }), signal: AbortSignal.timeout(120000),
   });
+  if (!response.ok) throw new Error(`Inference returned ${response.status}`);
+  return response.json();
 }
+async function embed(text) { return (await infer(text)).embedding; }
 
 async function supabaseRequest(resource, options) {
   const base = process.env.SUPABASE_URL;
@@ -70,7 +51,7 @@ async function compareWriting({ issuer, studentId, courseId, text }) {
   });
   const [course] = await supabaseRequest(`courses?${courseQuery}`);
   if (!course) {
-    return { consistencyScore: null, comparedSubmissions: 0, embeddingMode: "test" };
+    return { consistencyScore: null, comparedSubmissions: 0, embeddingMode: "academic-style-v2" };
   }
   const query = new URLSearchParams({
     select: "id",
@@ -80,28 +61,26 @@ async function compareWriting({ issuer, studentId, courseId, text }) {
     limit: "1",
   });
   const [student] = await supabaseRequest(`students?${query}`);
-  const matches = student
-    ? await supabaseRequest("rpc/match_student_submissions", {
-        method: "POST",
-        body: JSON.stringify({
-          query_embedding: await embed(text),
-          target_student_id: student.id,
-          match_count: matchCount,
-        }),
-      })
-    : [];
-  const similarities = matches.map(({ similarity }) => similarity).filter((value) => value !== null);
-  if (!similarities.every(Number.isFinite)) {
-    throw new Error("Invalid similarity from Supabase");
-  }
+  const prediction = await infer(text);
+  const profileQuery = new URLSearchParams({
+    select: "history_embeddings", student_id: `eq.${student?.id}`, limit: "1",
+  });
+  const [profile] = student ? await supabaseRequest(`student_profiles?${profileQuery}`) : [];
+  const similarities = (profile?.history_embeddings || []).map(({ embedding: value }) => {
+    const vector = typeof value === "string" ? JSON.parse(value) : value;
+    if (!Array.isArray(vector) || vector.length !== dimension || !vector.every(Number.isFinite)) {
+      throw new Error("Invalid profile vector");
+    }
+    return vector.reduce((dot, component, i) => dot + component * prediction.embedding[i], 0);
+  }).sort((left, right) => right - left).slice(0, matchCount);
   const average = similarities.length
     ? similarities.reduce((sum, similarity) => sum + similarity, 0) / similarities.length
     : null;
   return {
     consistencyScore:
-      average === null ? null : Math.round(Math.min(1, Math.max(0, average)) * 100),
+      average === null ? null : Math.round(100 / (1 + Math.exp(-(prediction.calibration.intercept + prediction.calibration.slope * average)))),
     comparedSubmissions: similarities.length,
-    embeddingMode: "test",
+    embeddingMode: "academic-style-v2",
   };
 }
 
@@ -163,12 +142,17 @@ function consistencyHandler(lti) {
     }
 
     try {
-      return res.json(await compareWriting({
+      const result = await compareWriting({
         issuer: token.iss,
         studentId,
         courseId: token.platformContext?.context?.id,
         text,
-      }));
+      });
+      if (req.path === "/api/detect") {
+        if (result.consistencyScore === null) return res.status(422).json({ error: "No prior writing with model embeddings is available." });
+        return res.json({ overallScore: result.consistencyScore, label: "Estimated authorship match", segments: [], scannedAt: new Date().toISOString() });
+      }
+      return res.json(result);
     } catch {
       return res.status(502).json({ error: "Could not compare writing history" });
     }
