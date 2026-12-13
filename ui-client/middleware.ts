@@ -3,6 +3,9 @@ import type { NextRequest } from "next/server";
 
 export function middleware(request: NextRequest) {
   // const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const localCanvas =
+    request.headers.get("host") === "canvas.docker:3000" &&
+    request.nextUrl.protocol === "http:";
 
   // Create CSP Header
   // We need to allow frame-ancestors to be any (*) or specific domains for LTI to work in iframe.
@@ -19,7 +22,7 @@ export function middleware(request: NextRequest) {
     base-uri 'self';
     form-action 'self';
     frame-ancestors *;
-    upgrade-insecure-requests;
+    ${localCanvas ? "" : "upgrade-insecure-requests;"}
   `;
   // Replace newlines with spaces
   const contentSecurityPolicyHeaderValue = cspHeader

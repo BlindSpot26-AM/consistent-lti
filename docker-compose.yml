@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ltipassword
       POSTGRES_DB: ltidb
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
@@ -16,7 +16,7 @@ services:
     build: ./lti-server
     restart: always
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     environment:
       - DB_HOST=postgres
       - DB_USER=ltiuser
@@ -31,14 +31,21 @@ services:
       - LMS_AUTH_URL=${LMS_AUTH_URL}
       - LMS_TOKEN_URL=${LMS_TOKEN_URL}
       - LMS_KEYSET_URL=${LMS_KEYSET_URL}
+      - CANVAS_API_URL=${CANVAS_API_URL:-}
+      - CANVAS_API_TOKEN=${CANVAS_API_TOKEN:-}
+      - SUPABASE_URL=${SUPABASE_URL:-}
+      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:-}
     depends_on:
       - postgres
 
   ui-client:
-    build: ./ui-client
+    build:
+      context: ./ui-client
+      args:
+        API_URL: ${API_URL:-http://lti-server:4000}
     restart: always
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - API_URL=${API_URL:-http://lti-server:4000}
     depends_on:

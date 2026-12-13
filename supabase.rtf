@@ -1,0 +1,194 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2870
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fnil\fcharset0 LucidaGrande;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww34000\viewh18760\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 ```markdown\
+# Supabase Backend Documentation\
+\
+**Project:** Student Writing Fingerprint LTI Tool  \
+**Embedding Model:** Fine-tuned `AnnaWegmann/Style-Embedding` (768 dimensions)  \
+**Vector Extension:** `pgvector`\
+\
+This document describes the database schema, indexes, and helper functions available in Supabase. Use it as the source of truth when writing backend code that reads from or writes to the database.\
+\
+---\
+\
+## 1. Extension\
+\
+The `vector` extension is enabled in the `extensions` schema.\
+\
+```sql\
+create extension if not exists vector with schema extensions;\
+```\
+\
+All vector columns use the type `extensions.vector(768)`.\
+\
+---\
+\
+## 2. Tables\
+\
+### `students`\
+\
+Stores one row per unique student identity across LTI platforms.\
+\
+| Column         | Type         | Constraints                                      | Description                              |\
+|----------------|--------------|--------------------------------------------------|------------------------------------------|\
+| `id`           | `uuid`       | Primary Key, default `gen_random_uuid()`         | Internal student identifier              |\
+| `lti_user_id`  | `text`       | Not Null                                         | LTI `sub` claim (stable per platform)    |\
+| `lti_issuer`   | `text`       | Not Null                                         | Platform issuer URL                      |\
+| `created_at`   | `timestamptz`| Default `now()`                                  | Record creation time                     |\
+\
+**Unique constraint:** `(lti_user_id, lti_issuer)`\
+\
+### `submissions`\
+\
+Stores individual writing samples and their style embeddings.\
+\
+| Column         | Type                     | Constraints                                      | Description                                      |\
+|----------------|--------------------------|--------------------------------------------------|--------------------------------------------------|\
+| `id`           | `uuid`                   | Primary Key, default `gen_random_uuid()`         | Submission identifier                            |\
+| `student_id`   | `uuid`                   | Not Null, FK 
+\f1 \uc0\u8594 
+\f0  `students.id` ON DELETE CASCADE   | Owner of the submission                          |\
+| `embedding`    | `extensions.vector(768)` | Not Null                                         | Style embedding from the fine-tuned model        |\
+| `word_count`   | `int`                    |                                                  | Word count of the original text (optional)       |\
+| `assignment_id`| `text`                   |                                                  | LMS assignment identifier (optional)             |\
+| `course_id`    | `text`                   |                                                  | LMS course identifier (optional)                 |\
+| `created_at`   | `timestamptz`            | Default `now()`                                  | When the submission was recorded                 |\
+| `is_baseline`  | `boolean`                | Default `false`                                  | True if this sample was used to build the initial profile |\
+\
+### `student_profiles`\
+\
+Optional pre-computed fingerprint summary per student (centroid + stats).\
+\
+| Column            | Type                     | Constraints                                      | Description                                              |\
+|-------------------|--------------------------|--------------------------------------------------|----------------------------------------------------------|\
+| `student_id`      | `uuid`                   | Primary Key, FK 
+\f1 \uc0\u8594 
+\f0  `students.id` ON DELETE CASCADE| Student this profile belongs to                          |\
+| `centroid`        | `extensions.vector(768)` |                                                  | Mean embedding of the student\'92s submissions              |\
+| `sample_count`    | `int`                    | Default `0`                                      | Number of embeddings used to compute the centroid       |\
+| `mean_similarity` | `float`                  |                                                  | Average pairwise similarity among the student\'92s samples |\
+| `updated_at`      | `timestamptz`            | Default `now()`                                  | Last time the profile was refreshed                      |\
+\
+---\
+\
+## 3. Indexes\
+\
+```sql\
+-- Approximate nearest-neighbor search (cosine distance)\
+create index on submissions using hnsw (embedding vector_cosine_ops);\
+\
+-- Fast filtering\
+create index on submissions (student_id);\
+create index on students (lti_user_id, lti_issuer);\
+```\
+\
+---\
+\
+## 4. Functions\
+\
+### `match_student_submissions`\
+\
+Returns the most similar past submissions for a given student.\
+\
+```sql\
+create or replace function match_student_submissions (\
+  query_embedding extensions.vector(768),\
+  target_student_id uuid,\
+  match_count int default 10\
+)\
+returns table (\
+  id uuid,\
+  similarity float,\
+  word_count int,\
+  created_at timestamptz\
+)\
+language sql\
+as $$\
+  select\
+    id,\
+    1 - (embedding <=> query_embedding) as similarity,\
+    word_count,\
+    created_at\
+  from submissions\
+  where student_id = target_student_id\
+  order by embedding <=> query_embedding\
+  limit match_count;\
+$$;\
+```\
+\
+**Usage notes:**\
+- `<=>` is cosine distance. `1 - distance` converts it to cosine similarity (range \uc0\u8776  0\'961).\
+- Always pass the embedding produced by the fine-tuned Style-Embedding model (768 dimensions).\
+\
+---\
+\
+## 5. Recommended Access Patterns\
+\
+### Resolve or create a student from an LTI launch\
+\
+```sql\
+insert into students (lti_user_id, lti_issuer)\
+values ($1, $2)\
+on conflict (lti_user_id, lti_issuer) do update\
+  set lti_user_id = excluded.lti_user_id\
+returning id;\
+```\
+\
+### Insert a new submission embedding\
+\
+```sql\
+insert into submissions (student_id, embedding, word_count, assignment_id, course_id, is_baseline)\
+values ($1, $2, $3, $4, $5, $6);\
+```\
+\
+### Retrieve a student\'92s historical embeddings\
+\
+```sql\
+select embedding\
+from submissions\
+where student_id = $1\
+order by created_at desc;\
+```\
+\
+### Call the similarity function (via Supabase RPC)\
+\
+```js\
+const \{ data, error \} = await supabase.rpc('match_student_submissions', \{\
+  query_embedding: embedding,      // number[] of length 768\
+  target_student_id: studentId,    // uuid\
+  match_count: 20\
+\});\
+```\
+\
+### Update a student\'92s centroid\
+\
+Compute the mean of the student\'92s embeddings in application code (or a Postgres function) and upsert into `student_profiles`.\
+\
+---\
+\
+## 6. Privacy & Operational Notes\
+\
+- Do not store raw essay text in Supabase unless explicitly required. The embedding + metadata is sufficient for fingerprinting.\
+- Use the service role key from trusted backend code (LTI server or Next.js API routes). Do not expose it to the browser.\
+- Row Level Security is enabled on all tables. In production, add policies that restrict access appropriately; for hackathon development the service role bypasses RLS.\
+- Embedding dimension is fixed at 768. Changing models requires a migration.\
+\
+---\
+\
+## 7. Typical Scoring Flow\
+\
+1. Receive new submission text from the LTI tool.\
+2. Generate embedding with the fine-tuned model 
+\f1 \uc0\u8594 
+\f0  `float[768]`.\
+3. Resolve `student_id` from LTI identity.\
+4. Insert the new embedding into `submissions`.\
+5. Call `match_student_submissions` (or query the centroid from `student_profiles`).\
+6. Aggregate similarities (mean, min, or percentile) into a consistency score.\
+7. Return the score + short explanation to the LMS.\
+```}

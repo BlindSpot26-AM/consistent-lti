@@ -1,0 +1,423 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2870
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Arial-BoldMT;\f1\fswiss\fcharset0 ArialMT;\f2\fmodern\fcharset0 Courier;
+\f3\fmodern\fcharset0 Courier-Bold;\f4\fswiss\fcharset0 Arial-ItalicMT;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
+{\*\listtable{\list\listtemplateid1\listhybrid{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{disc\}}{\leveltext\leveltemplateid1\'01\uc0\u8226 ;}{\levelnumbers;}\fi-360\li720\lin720 }{\listname ;}\listid1}
+{\list\listtemplateid2\listhybrid{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{disc\}}{\leveltext\leveltemplateid101\'01\uc0\u8226 ;}{\levelnumbers;}\fi-360\li720\lin720 }{\listname ;}\listid2}
+{\list\listtemplateid3\listhybrid{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{disc\}}{\leveltext\leveltemplateid201\'01\uc0\u8226 ;}{\levelnumbers;}\fi-360\li720\lin720 }{\listname ;}\listid3}
+{\list\listtemplateid4\listhybrid{\listlevel\levelnfc0\levelnfcn0\leveljc0\leveljcn0\levelfollow0\levelstartat1\levelspace360\levelindent0{\*\levelmarker \{decimal\}}{\leveltext\leveltemplateid301\'01\'00;}{\levelnumbers\'01;}\fi-360\li720\lin720 }{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{circle\}}{\leveltext\leveltemplateid302\'01\uc0\u9702 ;}{\levelnumbers;}\fi-360\li1440\lin1440 }{\listname ;}\listid4}
+{\list\listtemplateid5\listhybrid{\listlevel\levelnfc0\levelnfcn0\leveljc0\leveljcn0\levelfollow0\levelstartat1\levelspace360\levelindent0{\*\levelmarker \{decimal\}}{\leveltext\leveltemplateid401\'01\'00;}{\levelnumbers\'01;}\fi-360\li720\lin720 }{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{circle\}}{\leveltext\leveltemplateid402\'01\uc0\u9702 ;}{\levelnumbers;}\fi-360\li1440\lin1440 }{\listname ;}\listid5}
+{\list\listtemplateid6\listhybrid{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{disc\}}{\leveltext\leveltemplateid501\'01\uc0\u8226 ;}{\levelnumbers;}\fi-360\li720\lin720 }{\listname ;}\listid6}
+{\list\listtemplateid7\listhybrid{\listlevel\levelnfc0\levelnfcn0\leveljc0\leveljcn0\levelfollow0\levelstartat1\levelspace360\levelindent0{\*\levelmarker \{decimal\}}{\leveltext\leveltemplateid601\'01\'00;}{\levelnumbers\'01;}\fi-360\li720\lin720 }{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{circle\}}{\leveltext\leveltemplateid602\'01\uc0\u9702 ;}{\levelnumbers;}\fi-360\li1440\lin1440 }{\listname ;}\listid7}
+{\list\listtemplateid8\listhybrid{\listlevel\levelnfc0\levelnfcn0\leveljc0\leveljcn0\levelfollow0\levelstartat1\levelspace360\levelindent0{\*\levelmarker \{decimal\}}{\leveltext\leveltemplateid701\'01\'00;}{\levelnumbers\'01;}\fi-360\li720\lin720 }{\listlevel\levelnfc23\levelnfcn23\leveljc0\leveljcn0\levelfollow0\levelstartat0\levelspace360\levelindent0{\*\levelmarker \{circle\}}{\leveltext\leveltemplateid702\'01\uc0\u9702 ;}{\levelnumbers;}\fi-360\li1440\lin1440 }{\listname ;}\listid8}}
+{\*\listoverridetable{\listoverride\listid1\listoverridecount0\ls1}{\listoverride\listid2\listoverridecount0\ls2}{\listoverride\listid3\listoverridecount0\ls3}{\listoverride\listid4\listoverridecount0\ls4}{\listoverride\listid5\listoverridecount0\ls5}{\listoverride\listid6\listoverridecount0\ls6}{\listoverride\listid7\listoverridecount0\ls7}{\listoverride\listid8\listoverridecount0\ls8}}
+\margl1440\margr1440\vieww34000\viewh18760\viewkind0
+\deftab720
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 \expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Objective\
+\pard\pardeftab720\partightenfactor0
+
+\f1\b0\fs32 \cf0 Fine-tune 
+\f2\fs28 AnnaWegmann/Style-Embedding
+\f1\fs32  locally on Apple Silicon (
+\f2\fs28 mps
+\f1\fs32 ) using 
+\f2\fs28 sentence-transformers
+\f1\fs32  to produce 768-dimensional writing fingerprint embeddings for academic student essays. Deliver a trained model checkpoint at 
+\f2\fs28 ./models/academic-style-v1
+\f1\fs32  and a clean inference wrapper at 
+\f2\fs28 ./inference.py
+\f1\fs32 .\
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 Strict Data Privacy Rules (CRITICAL)\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0
+\fs32 \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 NEVER print, log, or inspect raw text content
+\f1\b0  from 
+\f2\fs28 ./data/
+\f1\fs32  in stdout, stderr, tracebacks, or intermediate files.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls1\ilvl0\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 When inspecting the dataset, print ONLY file names, row counts, column names, data types, unique 
+\f2\fs28 student_id
+\f1\fs32  counts, and numeric token/word length distributions.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls1\ilvl0\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Set 
+\f2\fs28 report_to="none"
+\f1\fs32  in all training arguments. Do not send metrics or artifacts to any external logging service.\
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 Hardware & Memory GuaObjective\
+\pard\pardeftab720\partightenfactor0
+
+\f1\b0\fs32 \cf0 Fine-tune 
+\f2\fs28 AnnaWegmann/Style-Embedding
+\f1\fs32  locally on Apple Silicon (
+\f2\fs28 mps
+\f1\fs32 ) using 
+\f2\fs28 sentence-transformers
+\f1\fs32  to produce 768-dimensional writing fingerprint embeddings for academic student essays. Deliver a trained model checkpoint at 
+\f2\fs28 ./models/academic-style-v1
+\f1\fs32  and a clean inference wrapper at 
+\f2\fs28 ./inference.py
+\f1\fs32 .\
+
+\f0\b\fs40 Strict Data Privacy Rules (CRITICAL)\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls2\ilvl0
+\fs32 \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 NEVER print, log, or inspect raw text content
+\f1\b0  from 
+\f2\fs28 ./data/
+\f1\fs32  in stdout, stderr, tracebacks, or intermediate files.\
+\ls2\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 When inspecting the dataset, print ONLY file names, row counts, column names, data types, unique 
+\f2\fs28 student_id
+\f1\fs32  counts, and numeric token/word length distributions.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls2\ilvl0\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Set 
+\f2\fs28 report_to="none"
+\f1\fs32  in all training arguments. Do not send metrics or artifacts to any external logging service.\
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 \strokec2 Hardware & Memory Guardrails (M5 Mac, 16GB Unified Memory)\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls3\ilvl0
+\f1\b0\fs32 \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Use PyTorch with 
+\f2\fs28 device = "mps"
+\f1\fs32  (verify 
+\f2\fs28 torch.backends.mps.is_available()
+\f1\fs32  first).\
+\ls3\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Set 
+\f2\fs28 max_seq_length = 256
+\f1\fs32  on the 
+\f2\fs28 SentenceTransformer
+\f1\fs32  model.\
+\ls3\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Set 
+\f2\fs28 per_device_train_batch_size = 8
+\f1\fs32  and 
+\f2\fs28 gradient_accumulation_steps = 4
+\f1\fs32  (effective batch size 32).\
+\ls3\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Enable 
+\f2\fs28 gradient_checkpointing = True
+\f1\fs32  and 
+\f2\fs28 fp16 = True
+\f1\fs32  (or 
+\f2\fs28 bf16 = True
+\f1\fs32  if supported on MPS without errors; test with a 10-step smoke test first).\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls3\ilvl0\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Set 
+\f2\fs28 dataloader_num_workers = 0
+\f1\fs32  to avoid macOS multiprocessing memory duplication.\
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 \strokec2 Dataset & Leakage Prevention Pipeline (
+\f3\fs28 prepare_data.py
+\f0\fs40 )\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls4\ilvl0
+\f1\b0\fs32 \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	1	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Load the dataset from 
+\f2\fs28 ./data/
+\f1\fs32  (inspect schema/columns first without printing text values).\
+\ls4\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	2	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Filter out texts shorter than 80 words. Chunk longer essays into non-overlapping segments of ~180\'96220 words so document length cannot act as a proxy for authorship.\
+\ls4\ilvl0
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	3	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Strict Student-Level Split:
+\f1\b0  Split unique 
+\f2\fs28 student_id
+\f1\fs32 s into 
+\f0\b 80% Train
+\f1\b0 , 
+\f0\b 10% Validation
+\f1\b0 , and 
+\f0\b 10% Test
+\f1\b0 . Assert zero overlap in 
+\f2\fs28 student_id
+\f1\fs32  across splits.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls4\ilvl0
+\f0\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	4	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Pair Generation:
+\f1\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\sa240\partightenfactor0
+\ls4\ilvl1
+\f0\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Positive Pairs:
+\f1\b0  Sample pairs of chunks written by the same 
+\f2\fs28 student_id
+\f1\fs32 . If an 
+\f2\fs28 essay_id
+\f1\fs32  or 
+\f2\fs28 prompt_id
+\f1\fs32  column exists, strictly prioritize pairing chunks from 
+\f4\i different
+\f1\i0  essays/prompts by the same student so the model ignores topic.\
+\ls4\ilvl1
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Negative Pairs (Validation/Test):
+\f1\b0  Sample equal numbers of chunk pairs from 
+\f4\i different
+\f1\i0  
+\f2\fs28 student_id
+\f1\fs32 s to build a balanced binary verification benchmark (
+\f2\fs28 label
+\f1\fs32  = 1 for same student, 0 for different student).\
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls4\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Cap training pairs at 
+\f0\b 35,000 positive pairs
+\f1\b0  (using 
+\f2\fs28 MultipleNegativesRankingLoss
+\f1\fs32 , which treats other in-batch items as negatives) so training finishes within 2\'963 hours.\
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 \strokec2 Execution Plan\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls5\ilvl0
+\fs32 \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	1	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Environment Setup:
+\f1\b0  Create/verify a Python virtual environment with 
+\f2\fs28 torch
+\f1\fs32 , 
+\f2\fs28 sentence-transformers
+\f1\fs32 , 
+\f2\fs28 scikit-learn
+\f1\fs32 , 
+\f2\fs28 pandas
+\f1\fs32 , and 
+\f2\fs28 accelerate
+\f1\fs32 .\
+\ls5\ilvl0
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	2	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Baseline Evaluation (
+\f3\fs28 evaluate.py
+\f0\fs32 ):
+\f1\b0  Evaluate the unmodified 
+\f2\fs28 AnnaWegmann/Style-Embedding
+\f1\fs32  model on the Validation split using cosine similarity. Compute and save 
+\f0\b ROC-AUC
+\f1\b0  and 
+\f0\b Equal Error Rate (EER)
+\f1\b0  to 
+\f2\fs28 ./metrics/baseline.json
+\f1\fs32 .\
+\ls5\ilvl0
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	3	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Smoke Test:
+\f1\b0  Run a 15-step training test on 128 pairs to confirm MPS memory stays stable and checkpoint saving works.\
+\ls5\ilvl0
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	4	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Full Training (
+\f3\fs28 train.py
+\f0\fs32 ):
+\f1\b0  Fine-tune for 3 epochs (
+\f2\fs28 learning_rate = 2e-5
+\f1\fs32 , 
+\f2\fs28 warmup_ratio = 0.1
+\f1\fs32 ) using 
+\f2\fs28 MultipleNegativesRankingLoss
+\f1\fs32 . Evaluate on Validation at the end of each epoch and save the best model to 
+\f2\fs28 ./models/academic-style-v1
+\f1\fs32 .\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls5\ilvl0
+\f0\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	5	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Final Test & Deliverable:
+\f1\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\sa240\partightenfactor0
+\ls5\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Run 
+\f2\fs28 ./evaluate.py
+\f1\fs32  on the held-out Test split comparing baseline vs. 
+\f2\fs28 ./models/academic-style-v1
+\f1\fs32  and save results to 
+\f2\fs28 ./metrics/final_report.json
+\f1\fs32 .\
+\ls5\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Create 
+\f2\fs28 ./inference.py
+\f1\fs32  exposing 
+\f2\fs28 get_style_embedding(text: str) -> list[float]
+\f1\fs32  and 
+\f2\fs28 compare_texts(text_a: str, text_b: str) -> float
+\f1\fs32  (returning cosine similarity and calibrated threshold info from the validation EER).\
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls5\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Run a unit test on 
+\f2\fs28 ./inference.py
+\f1\fs32  using dummy synthetic strings (e.g., 
+\f2\fs28 "This is a synthetic test sentence."
+\f1\fs32 ) to confirm the API works cleanly.\
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 \strokec2 Hardware & Memory Guardrails (M5 Mac, 16GB Unified Memory)\
+\'95 sUse device = "mps" after verifying torch.backends.mps.is_available().\
+\'95 max_seq_length = 256\
+\'95 per_device_train_batch_size = 8, gradient_accumulation_steps = 4\
+\'95 Prefer bf16=True; fall back to fp16 only if bf16 fails the smoke test\
+\'95 dataloader_num_workers = 0\
+\'95 Do not enable gradient_checkpointing unless the 15-step smoke test OOMs\
+\'95 After smoke test, print torch.mps.current_allocated_memory() / 1e9
+\f1\b0\fs32 \
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls6\ilvl0\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u8226 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Set 
+\f2\fs28 dataloader_num_workers = 0
+\f1\fs32  to avoid macOS multiprocessing memory duplication.\
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 Dataset & Leakage Prevention Pipeline (
+\f3\fs28 prepare_data.py
+\f0\fs40 )\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls7\ilvl0
+\f1\b0\fs32 \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	1	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Load the dataset from 
+\f2\fs28 ./data/
+\f1\fs32  (inspect schema/columns first without printing text values).\
+\ls7\ilvl0\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	2	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Filter out texts shorter than 80 words. Chunk longer essays into non-overlapping segments of ~180\'96220 words so document length cannot act as a proxy for authorship.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls7\ilvl0
+\f0\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	3	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Strict Student-Level Split:
+\f1\b0  Split unique 
+\f2\fs28 student_id
+\f1\fs32 s into 
+\f0\b 80% Train
+\f1\b0 , 
+\f0\b 10% Validation
+\f1\b0 , and 
+\f0\b 10% Test
+\f1\b0 . Assert zero overlap in 
+\f2\fs28 student_id
+\f1\fs32  across splits.\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls7\ilvl0
+\f0\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	4	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Pair Generation:
+\f1\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\sa240\partightenfactor0
+\ls7\ilvl1
+\f0\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Positive Pairs:
+\f1\b0  Sample pairs of chunks written by the same 
+\f2\fs28 student_id
+\f1\fs32 . If an 
+\f2\fs28 essay_id
+\f1\fs32  or 
+\f2\fs28 prompt_id
+\f1\fs32  column exists, strictly prioritize pairing chunks from 
+\f4\i different
+\f1\i0  essays/prompts by the same student so the model ignores topic.\
+\ls7\ilvl1
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Negative Pairs (Validation/Test):
+\f1\b0  Sample equal numbers of chunk pairs from 
+\f4\i different
+\f1\i0  
+\f2\fs28 student_id
+\f1\fs32 s to build a balanced binary verification benchmark (
+\f2\fs28 label
+\f1\fs32  = 1 for same student, 0 for different student).\
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls7\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Cap training pairs at 
+\f0\b 35,000 positive pairs
+\f1\b0  (using 
+\f2\fs28 MultipleNegativesRankingLoss
+\f1\fs32 , which treats other in-batch items as negatives) so training finishes within 2\'963 hours.\
+\pard\pardeftab720\partightenfactor0
+
+\f0\b\fs40 \cf0 Execution Plan\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\sa240\partightenfactor0
+\ls8\ilvl0
+\fs32 \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	1	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Environment Setup:
+\f1\b0  Create/verify a Python virtual environment with 
+\f2\fs28 torch
+\f1\fs32 , 
+\f2\fs28 sentence-transformers
+\f1\fs32 , 
+\f2\fs28 scikit-learn
+\f1\fs32 , 
+\f2\fs28 pandas
+\f1\fs32 , and 
+\f2\fs28 accelerate
+\f1\fs32 .\
+\ls8\ilvl0
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	2	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Baseline Evaluation (
+\f3\fs28 evaluate.py
+\f0\fs32 ):
+\f1\b0  Evaluate the unmodified 
+\f2\fs28 AnnaWegmann/Style-Embedding
+\f1\fs32  model on the Validation split using cosine similarity. Compute and save 
+\f0\b ROC-AUC
+\f1\b0  and 
+\f0\b Equal Error Rate (EER)
+\f1\b0  to 
+\f2\fs28 ./metrics/baseline.json
+\f1\fs32 .\
+\ls8\ilvl0
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	3	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Smoke Test:
+\f1\b0  Run a 15-step training test on 128 pairs to confirm MPS memory stays stable and checkpoint saving works.\
+\ls8\ilvl0
+\f0\b \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	4	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Full Training (
+\f3\fs28 train.py
+\f0\fs32 ):
+\f1\b0  Fine-tune for 3 epochs (
+\f2\fs28 learning_rate = 2e-5
+\f1\fs32 , 
+\f2\fs28 warmup_ratio = 0.1
+\f1\fs32 ) using 
+\f2\fs28 MultipleNegativesRankingLoss
+\f1\fs32 . Evaluate on Validation at the end of each epoch and save the best model to 
+\f2\fs28 ./models/academic-style-v1
+\f1\fs32 .\
+\pard\tx220\tx720\pardeftab720\li720\fi-720\partightenfactor0
+\ls8\ilvl0
+\f0\b \cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	5	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Final Test & Deliverable:
+\f1\b0 \
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\sa240\partightenfactor0
+\ls8\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Run 
+\f2\fs28 ./evaluate.py
+\f1\fs32  on the held-out Test split comparing baseline vs. 
+\f2\fs28 ./models/academic-style-v1
+\f1\fs32  and save results to 
+\f2\fs28 ./metrics/final_report.json
+\f1\fs32 .\
+\ls8\ilvl1\kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Create 
+\f2\fs28 ./inference.py
+\f1\fs32  exposing 
+\f2\fs28 get_style_embedding(text: str) -> list[float]
+\f1\fs32  and 
+\f2\fs28 compare_texts(text_a: str, text_b: str) -> float
+\f1\fs32  (returning cosine similarity and calibrated threshold info from the validation EER).\
+\pard\tx940\tx1440\pardeftab720\li1440\fi-1440\partightenfactor0
+\ls8\ilvl1\cf0 \kerning1\expnd0\expndtw0 \outl0\strokewidth0 {\listtext	\uc0\u9702 	}\expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Run a unit test on 
+\f2\fs28 ./inference.py
+\f1\fs32  using dummy synthetic strings (e.g., 
+\f2\fs28 "This is a synthetic test sentence."
+\f1\fs32 ) to confirm the API works cleanly.\
+}

@@ -73,3 +73,81 @@ h3 {
     transform: rotate(360deg);
   }
 }
+
+/* Three-Pane LTI Workspace */
+.lti-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 1rem;
+  gap: 1rem;
+}
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: 280px 1fr 320px;
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.pane-scroll {
+  overflow-y: auto;
+  padding: 1.25rem;
+}
+
+.student-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.student-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.student-row.active {
+  background: rgba(99, 102, 241, 0.15);
+  border-color: var(--primary);
+}
+
+.essay-body {
+  color: #e2e8f0;
+  font-size: 1rem;
+  line-height: 1.75;
+  max-width: 68ch;
+  white-space: pre-wrap;
+}
+
+.highlight-high {
+  background: rgba(244, 63, 94, 0.22);
+  border-bottom: 2px solid #f43f5e;
+  border-radius: 4px;
+  padding: 0.1em 0.2em;
+  cursor: pointer;
+}
+
+.highlight-med {
+  background: rgba(245, 158, 11, 0.2);
+  border-bottom: 2px solid #f59e0b;
+  border-radius: 4px;
+  padding: 0.1em 0.2em;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .lti-shell {
+    height: auto;
+  }
+}

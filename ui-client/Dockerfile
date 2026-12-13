@@ -1,5 +1,7 @@
 FROM node:18-alpine AS builder
 WORKDIR /app
+ARG API_URL=http://lti-server:4000
+ENV API_URL=$API_URL
 COPY package*.json ./
 RUN npm install
 COPY . .

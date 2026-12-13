@@ -1,0 +1,5 @@
+services:
+  lti-server:
+    # Canvas accepts canvas.docker as a host and Docker forwards port 3001 to it.
+    extra_hosts:
+      - "canvas.docker:host-gateway"

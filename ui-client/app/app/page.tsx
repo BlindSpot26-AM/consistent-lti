@@ -1,113 +1,198 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import {
+  Assignment,
+  DetectionResult,
+  LtiUser,
+  StudentSubmission,
+} from "./types";
+import { ltiFetch } from "./lib/ltiFetch";
+import TopBar from "./components/TopBar";
+import StudentRoster from "./components/StudentRoster";
+import SubmissionViewer from "./components/SubmissionViewer";
+import DetectionPanel from "./components/DetectionPanel";
 
 function LtiAppContent() {
-  const [user, setUser] = useState<any | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const searchParams = useSearchParams();
   const ltik = searchParams.get("ltik");
 
+  const [user, setUser] = useState<LtiUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
+  const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
+    null,
+  );
+  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+
   useEffect(() => {
-    if (!ltik) {
-      console.log("No LTIK found in URL");
+    async function initLti() {
+      try {
+        const me = await ltiFetch<LtiUser>("/api/me", ltik);
+        setUser(me);
+
+        const assignmentList = await ltiFetch<Assignment[]>(
+          "/api/assignments",
+          ltik,
+        );
+        setAssignments(assignmentList);
+        if (assignmentList.length > 0) {
+          setSelectedAssignmentId(assignmentList[0].id);
+        }
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Unauthorized or session expired";
+        setError(message);
+      } finally {
+        setLoading(false);
+      }
     }
 
-    fetch("/api/me", {
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: ltik ? `Bearer ${ltik}` : "",
-      },
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          throw new Error("Unauthorized or session expired");
-        }
-        return res.json();
-      })
-      .then((data) => {
-        setUser(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        setError("Failed to load LTI session. Please relaunch from LMS.");
-        setLoading(false);
-      });
+    initLti();
   }, [ltik]);
+
+  useEffect(() => {
+    if (!selectedAssignmentId) return;
+
+    async function loadSubmissions() {
+      try {
+        const data = await ltiFetch<StudentSubmission[]>(
+          `/api/assignments/${selectedAssignmentId}/submissions`,
+          ltik,
+        );
+        setSubmissions(data);
+        setSelectedStudentId(data[0]?.studentId || null);
+        setActiveSegmentId(null);
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Failed to load student submissions";
+        setError(message);
+      }
+    }
+
+    loadSubmissions();
+  }, [selectedAssignmentId, ltik]);
+
+  const handleRunDetection = async () => {
+    const current = submissions.find((s) => s.studentId === selectedStudentId);
+    if (!current || !current.text) return;
+
+    setIsScanning(true);
+    try {
+      const result = await ltiFetch<DetectionResult>("/api/detect", ltik, {
+        method: "POST",
+        body: JSON.stringify({
+          assignmentId: selectedAssignmentId,
+          studentId: current.studentId,
+          text: current.text,
+        }),
+      });
+
+      setSubmissions((prev) =>
+        prev.map((s) =>
+          s.studentId === current.studentId ? { ...s, detection: result } : s,
+        ),
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Detection failed";
+      alert(message);
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="loading-spinner"></div>
+      <div
+        style={{
+          height: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <div className="loading-spinner" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="glass-card p-8 text-center border-red-500/30">
-          <h2 className="text-2xl font-bold text-red-400 mb-4">
-            Connection Error
-          </h2>
-          <p>{error}</p>
+      <div style={{ padding: "2rem" }}>
+        <div
+          className="glass-card"
+          style={{ padding: "1.5rem", color: "#fda4af" }}
+        >
+          <h3>Session Error</h3>
+          <p style={{ marginTop: "0.5rem" }}>{error}</p>
         </div>
       </div>
     );
   }
 
+  const selectedSubmission =
+    submissions.find((s) => s.studentId === selectedStudentId) || null;
+
   return (
-    <div className="min-h-screen p-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold">Welcome, {user?.name || "User"}</h1>
-        <p className="text-gray-400">
-          Role: {user?.roles?.join(", ") || "Student"}
-        </p>
-      </header>
+    <div className="lti-shell">
+      <TopBar
+        courseTitle={user?.context?.title || "Canvas Course"}
+        assignments={assignments}
+        selectedAssignmentId={selectedAssignmentId}
+        onSelectAssignment={setSelectedAssignmentId}
+      />
 
-      <main className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="p-6">
-          <h2 className="text-xl font-semibold mb-4 text-purple-300">
-            Course Context
-          </h2>
-          <div className="space-y-2">
-            <pre>{JSON.stringify(user, null, 2)}</pre>
-            <p>
-              <span className="text-gray-400">Course:</span>{" "}
-              {user?.context?.context?.title || "Unknown Course"}
-            </p>
-            <p>
-              <span className="text-gray-400">ID:</span> {user?.context?.id}
-            </p>
-          </div>
-        </div>
+      <div className="workspace-grid">
+        <StudentRoster
+          submissions={submissions}
+          selectedStudentId={selectedStudentId}
+          onSelectStudent={(id) => {
+            setSelectedStudentId(id);
+            setActiveSegmentId(null);
+          }}
+        />
 
-        <div className="p-6">
-          <h2 className="text-xl font-semibold mb-4 text-blue-300">
-            Tool Status
-          </h2>
-          <div className="flex items-center gap-2">
-            <div className="w-5 h-5 rounded-full bg-green-500"></div>
-            <span>LTI 1.3 Active</span>
-          </div>
-          <p className="mt-4 text-sm text-gray-400">
-            Session valid. Tokens exchanged successfully.
-          </p>
-        </div>
-      </main>
+        <SubmissionViewer
+          submission={selectedSubmission}
+          activeSegmentId={activeSegmentId}
+          onSelectSegment={setActiveSegmentId}
+        />
+
+        <DetectionPanel
+          submission={selectedSubmission}
+          isScanning={isScanning}
+          activeSegmentId={activeSegmentId}
+          onRunDetection={handleRunDetection}
+          onSelectSegment={setActiveSegmentId}
+        />
+      </div>
     </div>
   );
 }
 
-export default function LtiApp() {
+export default function LtiPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="loading-spinner"></div>
+        <div
+          style={{
+            height: "100vh",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <div className="loading-spinner" />
         </div>
       }
     >
