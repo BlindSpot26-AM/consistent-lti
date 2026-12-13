@@ -1,0 +1,82 @@
+{
+  "method": "Logistic calibration fitted on student-disjoint validation scores with equal total weight per class.",
+  "evaluation_same_author_prior": 0.5,
+  "validation": {
+    "same_author_comparisons": 68,
+    "different_author_comparisons": 1836
+  },
+  "held_out_test": {
+    "same_author_comparisons": 59,
+    "different_author_comparisons": 1357,
+    "clipped_cosine_as_probability": {
+      "brier_score": 0.10359819720146297,
+      "log_loss": 0.34268914432820785
+    },
+    "rescaled_cosine_as_probability": {
+      "brier_score": 0.2043479104002157,
+      "log_loss": 0.5807478846977405
+    },
+    "calibrated_probability": {
+      "brier_score": 0.09664419753571084,
+      "log_loss": 0.31986095514816254
+    },
+    "roc_auc_before": 0.94927744401284,
+    "roc_auc_after": 0.94927744401284,
+    "calibrated_reliability_bins": [
+      {
+        "range": [
+          0.0,
+          0.2
+        ],
+        "comparisons": 762,
+        "same_author_comparisons": 0,
+        "weighted_mean_probability": 0.06643394454197951,
+        "weighted_same_author_rate": 0.0
+      },
+      {
+        "range": [
+          0.2,
+          0.4
+        ],
+        "comparisons": 187,
+        "same_author_comparisons": 1,
+        "weighted_mean_probability": 0.29649849674169143,
+        "weighted_same_author_rate": 0.11004784688995219
+      },
+      {
+        "range": [
+          0.4,
+          0.6
+        ],
+        "comparisons": 169,
+        "same_author_comparisons": 3,
+        "weighted_mean_probability": 0.5245161046885142,
+        "weighted_same_author_rate": 0.29361702127659584
+      },
+      {
+        "range": [
+          0.6,
+          0.8
+        ],
+        "comparisons": 171,
+        "same_author_comparisons": 11,
+        "weighted_mean_probability": 0.7150716606165464,
+        "weighted_same_author_rate": 0.6125907990314771
+      },
+      {
+        "range": [
+          0.8,
+          1.0
+        ],
+        "comparisons": 127,
+        "same_author_comparisons": 44,
+        "weighted_mean_probability": 0.8786325095657394,
+        "weighted_same_author_rate": 0.9242009132420095
+      }
+    ]
+  },
+  "example_at_cosine_0_50": {
+    "assumed_same_author_prior_0.5": 0.5518155793020992,
+    "assumed_same_author_prior_0.9": 0.9172255274546045
+  }
+}

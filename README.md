@@ -4,6 +4,18 @@ Writing Fingerprint is a Canvas LTI 1.3 hackathon project that compares a studen
 
 The percentage is a model estimate under an assumed 50% same-author prior. It is not proof of who wrote a document and should not be used alone for an academic misconduct decision. This project is a demo, not a validated disciplinary system.
 
+## For judges: run the standalone Mac demo
+
+The downloadable **Writing-Fingerprint-Mac-Apple-Silicon.zip** is the quickest way to try the model. It runs on an Apple Silicon Mac (M1 or newer) without Canvas, Docker, Supabase, or a Python installation. **Get the ZIP from the hackathon submission attachment.** GitHub contains the source and build script, but not the compiled ZIP or model weights because the download is about 722 MiB.
+
+1. Download and unzip `Writing-Fingerprint-Mac-Apple-Silicon.zip`. The extracted folder needs about 1.3 GB of free space.
+2. Open the `Writing Fingerprint` folder and double-click `START.command`. Keep the Terminal window open while using the demo. macOS may ask you to confirm opening a downloaded, unnotarized program.
+3. Wait for the local page to open in your browser. The first launch can take around a minute. If the browser does not open automatically, use the `http://127.0.0.1:.../` address printed in Terminal.
+4. Paste **1 to 10 past writing samples by the same person** and **one new sample**. Each sample needs at least **80 words** and can contain at most **16,000 characters**. Click **Compare writing**.
+5. Read the estimated authorship match percentage and its short interpretation. Close the Terminal window or press **Control-C** there to stop the app.
+
+The text is processed on the judge's Mac and is not uploaded or saved by this demo. Please use fictional or non-sensitive writing samples. The percentage assumes a 50% same-author prior; it is a style estimate, not proof of authorship. The source for this local demo is in [`SBERT fine-tuned/local_demo/`](SBERT%20fine-tuned/local_demo/).
+
 ## How it works
 
 1. An instructor launches the tool from a Canvas course. The server uses the LTI Names and Roles Provisioning (NRP) service to load active learners into Supabase and marks the course onboarded. Later launches refresh the roster when NRP is available; an already onboarded course can use its stored roster if refresh fails.
@@ -40,11 +52,11 @@ The test below uses essay embeddings compared with a claimed writer's history. D
 | v1, with whole-essay averaging | 0.947 | 12.8% | 1.7% | 32.0% |
 | v2, with whole-essay training and averaging | **0.949** | 13.6% | **1.7%** | **26.9%** |
 
-In this test, v2 raised ROC-AUC by **0.266** over the unmodified base model. Compared with v1 at the displayed operating points, v2 kept the same observed false-alarm rate (1 of 59 genuine essays) and reduced different-author misses from **434/1,357 to 365/1,357**, a **5.1 percentage point** drop. The equal-error rate did not improve from v1 to v2; the practical gain is at the chosen low-false-alarm operating point. The detailed results are in [`pooled_model_comparison.json`](SBERT%20fine-tuned/metrics/pooled_model_comparison.json) and [`v2_training_report.json`](SBERT%20fine-tuned/metrics/v2_training_report.json). Earlier chunk-pair results are in [`final_report.json`](SBERT%20fine-tuned/metrics/final_report.json); they use a different scoring unit and should not be compared directly with this table.
+In this test, v2 raised ROC-AUC by **0.266** over the unmodified base model. Compared with v1 at the displayed operating points, v2 kept the same observed false-alarm rate (1 of 59 genuine essays) and reduced different-author misses from **434/1,357 to 365/1,357**, a **5.1 percentage point** drop. The equal-error rate did not improve from v1 to v2; the practical gain is at the chosen low-false-alarm operating point. The detailed results are in [`pooled_model_comparison.json`](docs/evaluation/pooled_model_comparison.json) and [`v2_training_report.json`](docs/evaluation/v2_training_report.json). Earlier chunk-pair results are in [`final_report.json`](docs/evaluation/final_report.json); they use a different scoring unit and should not be compared directly with this table.
 
-On the same held-out essay-history comparisons, calibration reduced the class-balanced Brier score from **0.1036** when raw cosine was treated as a probability to **0.0966**. Log loss fell from **0.3427 to 0.3199**. ROC-AUC remained **0.949** before and after calibration. See [`v2_probability_calibration.json`](SBERT%20fine-tuned/metrics/v2_probability_calibration.json). These results are from one local dataset and split; the displayed percentages have not been validated as probabilities for a real school population.
+On the same held-out essay-history comparisons, calibration reduced the class-balanced Brier score from **0.1036** when raw cosine was treated as a probability to **0.0966**. Log loss fell from **0.3427 to 0.3199**. ROC-AUC remained **0.949** before and after calibration. See [`v2_probability_calibration.json`](docs/evaluation/v2_probability_calibration.json). These results are from one local dataset and split; the displayed percentages have not been validated as probabilities for a real school population.
 
-## Run the local demo
+## Run the Canvas integration locally
 
 ### Requirements
 
@@ -88,7 +100,7 @@ The Document Processor verifies signed Canvas notices and only fetches assets fr
 - `SBERT fine-tuned/inference_service.py`: authenticated host-side embedding service
 - `SBERT fine-tuned/metrics/`: saved evaluations; aggregate results only
 
-The training archive contains student writing and is local project data. Do not publish raw essays, student identifiers, Supabase keys, or stored embeddings with a demo or model release.
+The published `docs/evaluation/` files contain aggregate metrics only. Model weights and the local training metrics directory are not committed. The training archive contains student writing and is local project data. Do not publish raw essays, student identifiers, Supabase keys, or stored embeddings with a demo or model release.
 
 ## License
 

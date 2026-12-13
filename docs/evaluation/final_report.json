@@ -1,0 +1,18 @@
+{
+  "baseline": {
+    "pairs": 2406,
+    "roc_auc": 0.6315936398958271,
+    "eer": 0.3940149625935162,
+    "validation_threshold": 0.6950986981391907,
+    "false_positive_rate_at_validation_threshold": 0.5827098919368247,
+    "false_negative_rate_at_validation_threshold": 0.25852036575228593
+  },
+  "fine_tuned": {
+    "pairs": 2406,
+    "roc_auc": 0.8090248194973912,
+    "eer": 0.2684954280964256,
+    "validation_threshold": 0.4432835280895233,
+    "false_positive_rate_at_validation_threshold": 0.2684954280964256,
+    "false_negative_rate_at_validation_threshold": 0.27015793848711556
+  }
+}
