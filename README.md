@@ -157,6 +157,27 @@ notice, fetches the document, and posts a report to the assignment's
 zero priority. **View Report** opens a signed LTI launch with additional detail.
 The tool stores report summaries in its PostgreSQL database.
 
+### Supabase course and submission records
+
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the root `.env` used by
+Docker Compose. Keep the secret key on the server only. In the Canvas LTI
+developer key, enable **Can retrieve user data associated with the context the
+tool is installed in** for Names and Roles Provisioning (NRP). Add
+`canvas_course_id=$Canvas.course.id` as a custom field.
+
+On the first instructor course launch or Document Processor attachment, the
+server reads every NRP roster page, upserts active learners into `students`,
+and marks the linked `courses` row onboarded after the roster is saved. A
+failed roster fetch leaves the course incomplete so a later launch can retry.
+A signed submission notice also registers a learner added after onboarding.
+New submissions for assignments with the Document Processor attached are
+recorded from signed Canvas notices. Each asset is linked to its course,
+student, assignment, and submission ID; retries upsert the same record. The
+record includes word count but does not store the essay text. `embedding`
+remains null until inference is connected. The existing example model output
+and report flow remain available. Existing Canvas submissions are not
+backfilled automatically.
+
 The current model is a test stub. The report shows a demo score when Supabase
 has matching writing history, or a test status when history is unavailable.
 The processor supports Canvas text entries, TXT, text-based PDFs, and DOCX

@@ -6,6 +6,7 @@ const lti = require("ltijs").Provider;
 const Database = require("ltijs-sequelize");
 const { consistencyHandler } = require("./consistency");
 const { registerDocumentProcessor } = require("./documentProcessor");
+const { onboardInstructorCourse } = require("./backend");
 
 // Database configuration
 const dbOptions = {
@@ -84,12 +85,12 @@ const setup = async () => {
   // LTI Launch Callback
   lti.onConnect(async (token, req, res) => {
     if (await reviewDocumentReport(token, req, res)) return;
-    console.log("----------------------------------------");
-    console.log("✅ LTI Launch successful!");
-    console.log("Message Type:", token.platformContext.messageType);
-    console.log("User:", token.user);
-    console.log("Context:", token.context);
-    console.log("----------------------------------------");
+    try {
+      await onboardInstructorCourse(lti, token);
+    } catch (error) {
+      console.warn("Course onboarding failed:", error.message);
+      return res.status(502).send("Canvas roster onboarding could not be completed. Please relaunch the tool.");
+    }
 
     const uiUrl = process.env.UI_URL || "";
     return res.redirect(`${uiUrl}/app?ltik=${res.locals.ltik}`);
@@ -98,10 +99,12 @@ const setup = async () => {
   // SpeedGrader Submission Review Launch Callback (LtiSubmissionReviewRequest)
   if (typeof lti.onSubmissionReview === "function") {
     lti.onSubmissionReview(async (token, req, res) => {
-      console.log("----------------------------------------");
-      console.log("✅ SpeedGrader Submission Review Launch!");
-      console.log("Target Student:", token.platformContext.forUser);
-      console.log("----------------------------------------");
+      try {
+        await onboardInstructorCourse(lti, token);
+      } catch (error) {
+        console.warn("Course onboarding failed:", error.message);
+        return res.status(502).send("Canvas roster onboarding could not be completed. Please relaunch the tool.");
+      }
 
       const uiUrl = process.env.UI_URL || "";
       return res.redirect(`${uiUrl}/app?ltik=${res.locals.ltik}`);

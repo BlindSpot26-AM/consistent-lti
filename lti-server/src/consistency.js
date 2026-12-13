@@ -61,9 +61,20 @@ function hasWritingHistoryConfiguration() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
-async function compareWriting({ issuer, studentId, text }) {
+async function compareWriting({ issuer, studentId, courseId, text }) {
+  const courseQuery = new URLSearchParams({
+    select: "id",
+    lti_course_id: `eq.${courseId}`,
+    lti_issuer: `eq.${issuer}`,
+    limit: "1",
+  });
+  const [course] = await supabaseRequest(`courses?${courseQuery}`);
+  if (!course) {
+    return { consistencyScore: null, comparedSubmissions: 0, embeddingMode: "test" };
+  }
   const query = new URLSearchParams({
     select: "id",
+    course_id: `eq.${course.id}`,
     lti_user_id: `eq.${studentId}`,
     lti_issuer: `eq.${issuer}`,
     limit: "1",
@@ -79,7 +90,7 @@ async function compareWriting({ issuer, studentId, text }) {
         }),
       })
     : [];
-  const similarities = matches.map(({ similarity }) => similarity);
+  const similarities = matches.map(({ similarity }) => similarity).filter((value) => value !== null);
   if (!similarities.every(Number.isFinite)) {
     throw new Error("Invalid similarity from Supabase");
   }
@@ -152,7 +163,12 @@ function consistencyHandler(lti) {
     }
 
     try {
-      return res.json(await compareWriting({ issuer: token.iss, studentId, text }));
+      return res.json(await compareWriting({
+        issuer: token.iss,
+        studentId,
+        courseId: token.platformContext?.context?.id,
+        text,
+      }));
     } catch {
       return res.status(502).json({ error: "Could not compare writing history" });
     }

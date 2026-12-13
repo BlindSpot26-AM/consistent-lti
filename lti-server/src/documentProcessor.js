@@ -3,6 +3,7 @@ const { createHash, createPublicKey, verify } = require("node:crypto");
 const path = require("node:path");
 const LtiAuth = require("ltijs/dist/Utils/Auth");
 const { createDocumentReportStore } = require("./documentReports");
+const { configured, courseIdFromToken, onboardInstructorCourse, recordSubmission } = require("./backend");
 const {
   compareWriting,
   embed,
@@ -112,6 +113,8 @@ async function configureDocumentProcessor(lti, token, req, res) {
     return res.status(400).send("Canvas did not request a Document Processor.");
   }
   try {
+    await onboardInstructorCourse(lti, token);
+    const ltiCourseId = courseIdFromToken(token);
     // ltijs calls this hook only after validating the launch. It omits the PNS
     // extension from its normalized token, so read it from the validated POST.
     const { payload } = readJwt(req.body.id_token);
@@ -145,6 +148,7 @@ async function configureDocumentProcessor(lti, token, req, res) {
       type: "ltiAssetProcessor",
       title: "Writing Fingerprint",
       text: "Writing consistency preview",
+      custom: { writing_fingerprint_course_id: ltiCourseId },
     }]);
     return res.type("html").send(form);
   } catch (error) {
@@ -210,7 +214,7 @@ function extractText(data, format) {
   });
 }
 
-async function processAsset(asset, url, getAssetToken, issuer, studentId) {
+async function processAsset(asset, url, getAssetToken, metadata) {
   const contentType = String(asset.content_type).split(";")[0].trim().toLowerCase();
   const format = Object.hasOwn(assetFormats, contentType) ? assetFormats[contentType] : null;
   if (!format) {
@@ -239,11 +243,18 @@ async function processAsset(asset, url, getAssetToken, issuer, studentId) {
     throw new AssetProblem("ASSET_TOO_LARGE", "Extracted text exceeds the 16,000-character limit.");
   }
 
+  if (configured()) await recordSubmission({ ...metadata, ltiAssetId: asset.asset_id, text });
+
   if (!hasWritingHistoryConfiguration()) {
     await embed(text);
     return { result: "Test processed", comment: "The test embedding ran. Writing history is unavailable." };
   }
-  const result = await compareWriting({ issuer, studentId, text });
+  const result = await compareWriting({
+    issuer: metadata.issuer,
+    studentId: metadata.ltiUserId,
+    courseId: metadata.ltiCourseId,
+    text,
+  });
   return result.consistencyScore === null
     ? { result: "No history", comment: "No past writing samples were available for comparison." }
     : {
@@ -254,9 +265,17 @@ async function processAsset(asset, url, getAssetToken, issuer, studentId) {
 
 async function processNotice({ payload, platform }, store) {
   const studentId = payload[`${claim}for_user`]?.user_id;
+  const ltiCourseId = payload[`${claim}custom`]?.writing_fingerprint_course_id ||
+    payload[`${claim}context`]?.id;
+  const canvasCourseId = payload[`${claim}custom`]?.canvas_course_id;
+  const ltiSubmissionId = payload[`${claim}submission`]?.id;
+  const assignmentId = payload[`${claim}activity`]?.id;
   const assets = payload[`${claim}assetservice`]?.assets;
-  if (typeof studentId !== "string" || !Array.isArray(assets) || !assets.length) {
-    throw new Error("Missing student or assets");
+  if (typeof studentId !== "string" ||
+      (typeof ltiCourseId !== "string" && typeof canvasCourseId !== "string") ||
+      typeof ltiSubmissionId !== "string" || typeof assignmentId !== "string" ||
+      !Array.isArray(assets) || !assets.length) {
+    throw new Error("Missing course, student, assignment, submission, or assets");
   }
   const reportUrl = await canvasServiceUrl(platform, payload[`${claim}assetreport`]?.report_url);
   const processorPath = reportUrl.pathname.match(/^(\/api\/lti\/asset_processors\/\d+)\/reports$/)?.[1];
@@ -286,7 +305,14 @@ async function processNotice({ payload, platform }, store) {
       visibleToOwner: false,
     };
     try {
-      Object.assign(report, await processAsset(asset, urls[index], getAssetToken, payload.iss, studentId));
+      Object.assign(report, await processAsset(asset, urls[index], getAssetToken, {
+        issuer: payload.iss,
+        ltiCourseId,
+        canvasCourseId,
+        ltiUserId: studentId,
+        ltiSubmissionId,
+        assignmentId,
+      }));
     } catch (error) {
       report.processingProgress = "Failed";
       report.errorCode = error instanceof AssetProblem ? error.code : "PROCESSING_FAILED";
