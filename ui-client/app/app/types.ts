@@ -2,6 +2,9 @@ export interface LtiUser {
   name: string;
   email?: string;
   roles: string[];
+  messageType?: string;
+  targetStudentId?: string | null;
+  targetAssignmentId?: string | null;
   context?: {
     id?: string;
     title?: string;

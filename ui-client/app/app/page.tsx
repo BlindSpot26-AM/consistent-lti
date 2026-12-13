@@ -25,11 +25,11 @@ function LtiAppContent() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
-    null,
-  );
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+
+  const isSpeedGrader = user?.messageType === "LtiSubmissionReviewRequest";
 
   useEffect(() => {
     async function initLti() {
@@ -37,9 +37,17 @@ function LtiAppContent() {
         const me = await ltiFetch<LtiUser>("/api/me", ltik);
         setUser(me);
 
+        if (
+          me.messageType === "LtiSubmissionReviewRequest" &&
+          me.targetAssignmentId
+        ) {
+          setSelectedAssignmentId(me.targetAssignmentId);
+          return;
+        }
+
         const assignmentList = await ltiFetch<Assignment[]>(
           "/api/assignments",
-          ltik,
+          ltik
         );
         setAssignments(assignmentList);
         if (assignmentList.length > 0) {
@@ -47,9 +55,7 @@ function LtiAppContent() {
         }
       } catch (err: unknown) {
         const message =
-          err instanceof Error
-            ? err.message
-            : "Unauthorized or session expired";
+          err instanceof Error ? err.message : "Unauthorized or session expired";
         setError(message);
       } finally {
         setLoading(false);
@@ -66,10 +72,21 @@ function LtiAppContent() {
       try {
         const data = await ltiFetch<StudentSubmission[]>(
           `/api/assignments/${selectedAssignmentId}/submissions`,
-          ltik,
+          ltik
         );
         setSubmissions(data);
-        setSelectedStudentId(data[0]?.studentId || null);
+
+        if (user?.targetStudentId) {
+          const matched = data.find(
+            (s: StudentSubmission) => s.studentId === user.targetStudentId
+          );
+          setSelectedStudentId(
+            matched ? matched.studentId : data[0]?.studentId || null
+          );
+        } else {
+          setSelectedStudentId(data[0]?.studentId || null);
+        }
+
         setActiveSegmentId(null);
       } catch (err: unknown) {
         const message =
@@ -77,14 +94,18 @@ function LtiAppContent() {
             ? err.message
             : "Failed to load student submissions";
         setError(message);
+      } finally {
+        setLoading(false);
       }
     }
 
     loadSubmissions();
-  }, [selectedAssignmentId, ltik]);
+  }, [selectedAssignmentId, ltik, user?.targetStudentId]);
 
   const handleRunDetection = async () => {
-    const current = submissions.find((s) => s.studentId === selectedStudentId);
+    const current = submissions.find(
+      (s: StudentSubmission) => s.studentId === selectedStudentId
+    );
     if (!current || !current.text) return;
 
     setIsScanning(true);
@@ -98,10 +119,10 @@ function LtiAppContent() {
         }),
       });
 
-      setSubmissions((prev) =>
-        prev.map((s) =>
-          s.studentId === current.studentId ? { ...s, detection: result } : s,
-        ),
+      setSubmissions((prev: StudentSubmission[]) =>
+        prev.map((s: StudentSubmission) =>
+          s.studentId === current.studentId ? { ...s, detection: result } : s
+        )
       );
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Detection failed";
@@ -141,7 +162,31 @@ function LtiAppContent() {
   }
 
   const selectedSubmission =
-    submissions.find((s) => s.studentId === selectedStudentId) || null;
+    submissions.find(
+      (s: StudentSubmission) => s.studentId === selectedStudentId
+    ) || null;
+
+  if (isSpeedGrader) {
+    return (
+      <div className="lti-shell" style={{ padding: "0.75rem" }}>
+        <div className="speedgrader-grid">
+          <SubmissionViewer
+            submission={selectedSubmission}
+            activeSegmentId={activeSegmentId}
+            onSelectSegment={setActiveSegmentId}
+          />
+
+          <DetectionPanel
+            submission={selectedSubmission}
+            isScanning={isScanning}
+            activeSegmentId={activeSegmentId}
+            onRunDetection={handleRunDetection}
+            onSelectSegment={setActiveSegmentId}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="lti-shell">

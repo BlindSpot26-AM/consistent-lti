@@ -30,10 +30,10 @@ lti.setup(
     }),
   },
   {
-    appUrl: "/lti/launch", // Endpoint where LMS POSTs the launch data
+    appUrl: "/lti/launch",
     loginUrl: "/lti/login",
     keysetUrl: "/lti/keys",
-    dynRegRoute: "/lti/register", // Enable Dynamic Registration Endpoint
+    dynRegRoute: "/lti/register",
     dynReg: {
       url: process.env.SERVER_URL || "http://localhost:4000",
       name: "Writing Fingerprint LTI",
@@ -67,7 +67,7 @@ lti.app.use((req, res, next) => {
 
 // Helper: Fetch from Canvas REST API
 async function canvasFetch(endpoint) {
-  const baseUrl = process.env.CANVAS_API_URL; // e.g., https://instructure.com
+  const baseUrl = process.env.CANVAS_API_URL;
   const apiToken = process.env.CANVAS_API_TOKEN;
   const res = await fetch(`${baseUrl}/api/v1${endpoint}`, {
     headers: { Authorization: `Bearer ${apiToken}` },
@@ -86,22 +86,34 @@ const setup = async () => {
     if (await reviewDocumentReport(token, req, res)) return;
     console.log("----------------------------------------");
     console.log("✅ LTI Launch successful!");
+    console.log("Message Type:", token.platformContext.messageType);
     console.log("User:", token.user);
     console.log("Context:", token.context);
-    console.log("Redirecting to /app...");
     console.log("----------------------------------------");
 
     const uiUrl = process.env.UI_URL || "";
     return res.redirect(`${uiUrl}/app?ltik=${res.locals.ltik}`);
   });
 
+  // SpeedGrader Submission Review Launch Callback (LtiSubmissionReviewRequest)
+  if (typeof lti.onSubmissionReview === "function") {
+    lti.onSubmissionReview(async (token, req, res) => {
+      console.log("----------------------------------------");
+      console.log("✅ SpeedGrader Submission Review Launch!");
+      console.log("Target Student:", token.platformContext.forUser);
+      console.log("----------------------------------------");
+
+      const uiUrl = process.env.UI_URL || "";
+      return res.redirect(`${uiUrl}/app?ltik=${res.locals.ltik}`);
+    });
+  }
+
   // Handle Dynamic Registration
-  lti.onDynamicRegistration(async (req, res, next) => {
+  lti.onDynamicRegistration(async (req, res) => {
     try {
       if (!req.query.openid_configuration) {
         return res.status(400).send({ error: "Missing openid_configuration" });
       }
-      console.log("Registering Platform:", req.query.openid_configuration);
       const message = await lti.DynamicRegistration.register(
         req.query.openid_configuration,
         req.query.registration_token,
@@ -117,16 +129,23 @@ const setup = async () => {
     }
   });
 
-  // 1. Get Current LTI User & Course Context
+  // 1. Get Current LTI User, Launch Mode (SpeedGrader vs Course Nav), & Target Student
   lti.app.get("/api/me", (req, res) => {
     if (!res.locals.token) {
-      console.log("❌ /api/me Unauthorized. Cookies:", req.headers.cookie);
       return res.status(401).json({ error: "Unauthorized" });
     }
+
+    const platformContext = res.locals.token.platformContext || {};
+    const custom = platformContext.custom || {};
+    const forUser = platformContext.forUser || {};
+
     return res.json({
       name: res.locals.token.userInfo.name,
       email: res.locals.token.userInfo.email,
-      roles: res.locals.token.platformContext.roles,
+      roles: platformContext.roles,
+      messageType: platformContext.messageType || "LtiResourceLinkRequest",
+      targetStudentId: custom.canvas_user_id || forUser.userId || null,
+      targetAssignmentId: custom.canvas_assignment_id || null,
       context: res.locals.context,
     });
   });
@@ -159,55 +178,52 @@ const setup = async () => {
   });
 
   // 3. Get Student Submissions for a selected assignment
-  lti.app.get(
-    "/api/assignments/:assignmentId/submissions",
-    async (req, res) => {
-      if (!res.locals.token) {
-        return res.status(401).json({ error: "Unauthorized" });
+  lti.app.get("/api/assignments/:assignmentId/submissions", async (req, res) => {
+    if (!res.locals.token) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    try {
+      const { assignmentId } = req.params;
+      const custom = res.locals.token.platformContext.custom || {};
+      const courseId = custom.canvas_course_id;
+
+      if (!courseId || !process.env.CANVAS_API_TOKEN) {
+        return res.json([
+          {
+            studentId: "stu-1",
+            studentName: "Alex Rivera",
+            submittedAt: new Date().toISOString(),
+            text: "Artificial intelligence has rapidly transformed modern educational environments. By automating routine tasks, educators can focus more deeply on individualized student mentorship.",
+          },
+          {
+            studentId: "stu-2",
+            studentName: "Jordan Lee",
+            submittedAt: null,
+            text: null,
+          },
+        ]);
       }
 
-      try {
-        const { assignmentId } = req.params;
-        const custom = res.locals.token.platformContext.custom || {};
-        const courseId = custom.canvas_course_id;
+      const submissions = await canvasFetch(
+        `/courses/${courseId}/assignments/${assignmentId}/submissions?include[]=user`,
+      );
 
-        if (!courseId || !process.env.CANVAS_API_TOKEN) {
-          return res.json([
-            {
-              studentId: "stu-1",
-              studentName: "Alex Rivera",
-              submittedAt: new Date().toISOString(),
-              text: "Artificial intelligence has rapidly transformed modern educational environments. By automating routine tasks, educators can focus more deeply on individualized student mentorship.",
-            },
-            {
-              studentId: "stu-2",
-              studentName: "Jordan Lee",
-              submittedAt: null,
-              text: null,
-            },
-          ]);
-        }
+      const formatted = submissions
+        .filter((sub) => sub.user && sub.user.name !== "Test Student")
+        .map((sub) => ({
+          studentId: String(sub.user_id),
+          studentName: sub.user.name,
+          submittedAt: sub.submitted_at || null,
+          text: sub.body ? sub.body.replace(/<[^>]*>?/gm, "").trim() : null,
+        }));
 
-        const submissions = await canvasFetch(
-          `/courses/${courseId}/assignments/${assignmentId}/submissions?include[]=user`,
-        );
-
-        const formatted = submissions
-          .filter((sub) => sub.user && sub.user.name !== "Test Student")
-          .map((sub) => ({
-            studentId: String(sub.user_id),
-            studentName: sub.user.name,
-            submittedAt: sub.submitted_at || null,
-            text: sub.body ? sub.body.replace(/<[^>]*>?/gm, "").trim() : null,
-          }));
-
-        return res.json(formatted);
-      } catch (err) {
-        console.error("Error fetching submissions:", err);
-        return res.status(500).json({ error: err.message });
-      }
-    },
-  );
+      return res.json(formatted);
+    } catch (err) {
+      console.error("Error fetching submissions:", err);
+      return res.status(500).json({ error: err.message });
+    }
+  });
 
   // 4. Run Fine-Tuned sBERT Detection on Demand
   lti.app.post("/api/detect", async (req, res) => {
@@ -220,18 +236,18 @@ const setup = async () => {
       return res.status(400).json({ error: "Missing submission text" });
     }
 
+    const pythonBin = path.resolve(
+      __dirname,
+      "../../SBERT fine-tuned/.venv/bin/python",
+    );
     const scriptPath = path.resolve(
       __dirname,
       "../../SBERT fine-tuned/predict.py",
     );
 
-    execFile("python3", [scriptPath, text], (error, stdout, stderr) => {
+    execFile(pythonBin, [scriptPath, text], (error, stdout, stderr) => {
       if (error) {
-        console.warn(
-          "⚠️ Python sBERT fallback triggered:",
-          stderr || error.message,
-        );
-        // Fallback response so the UI button always works during testing
+        console.warn("⚠️ Python sBERT fallback triggered:", stderr || error.message);
         const firstSentenceEnd = Math.min(text.length, 85);
         return res.json({
           overallScore: 78.5,
@@ -243,8 +259,7 @@ const setup = async () => {
               endIndex: firstSentenceEnd,
               text: text.slice(0, firstSentenceEnd),
               score: 0.85,
-              reason:
-                "Demo fallback (connect Python environment for live sBERT)",
+              reason: "Demo fallback (connect Python environment for live sBERT)",
             },
           ],
           scannedAt: new Date().toISOString(),
