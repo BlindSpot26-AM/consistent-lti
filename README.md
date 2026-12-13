@@ -1,6 +1,6 @@
-# Writing Fingerprint
+# Consistent LTI
 
-Writing Fingerprint is a Canvas LTI 1.3 hackathon project that compares a student's new essay with their earlier writing. An instructor can manage the course roster in the LTI settings screen. When a Canvas assignment has the Writing Fingerprint Document Processor attached, a submission is embedded locally, compared with that student's saved writing history, and returned to SpeedGrader as an estimated authorship match. The report includes a calibrated percentage and a plain-language interpretation. A student's first eligible submission becomes a baseline and has no match percentage.
+Consistent is a Canvas LTI 1.3 hackathon project that compares a student's new essay with their earlier writing. An instructor can manage the course roster in the LTI settings screen. When a Canvas assignment has the Writing Fingerprint Document Processor attached, a submission is embedded locally, compared with that student's saved writing history, and returned to SpeedGrader as an estimated authorship match. The report includes a calibrated percentage and a plain-language interpretation. A student's first eligible submission becomes a baseline and has no match percentage.
 
 The percentage is a model estimate under an assumed 50% same-author prior. It is not proof of who wrote a document and should not be used alone for an academic misconduct decision. This project is a demo, not a validated disciplinary system.
 
