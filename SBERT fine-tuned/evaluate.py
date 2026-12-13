@@ -82,6 +82,8 @@ class VerificationSet:
             operating_point = int(np.argmin(np.abs(fpr[1:] - fnr[1:]))) + 1
             report["threshold"] = float(thresholds[operating_point])
         else:
+            # Preserve cutoffs between adjacent float32 scores.
+            scores = scores.astype(np.float64, copy=False)
             report.update({
                 "validation_threshold": threshold,
                 "false_positive_rate_at_validation_threshold": float(
@@ -96,16 +98,54 @@ class VerificationSet:
     def evaluate(self, model, threshold=None):
         return self.metrics(self.scores(model), threshold)
 
+    def calibrate(self, scores, max_fpr):
+        fpr, tpr, thresholds = roc_curve(self.labels, scores, drop_intermediate=False)
+        feasible = np.flatnonzero((fpr <= max_fpr) & np.isfinite(thresholds))
+        if feasible.size:
+            index = feasible[-1]
+            threshold = float(thresholds[index])
+            if index + 1 < thresholds.size:
+                # Place the cutoff between the nearest accepted and rejected scores.
+                threshold = (threshold + float(thresholds[index + 1])) / 2
+        elif float(thresholds[1]) < 1:
+            index = 0
+            threshold = (1 + float(thresholds[1])) / 2
+        else:
+            raise ValueError("No cosine cutoff meets the requested false-positive cap.")
+        report = self.metrics(scores)
+        report.update({
+            "eer_threshold": report["threshold"],
+            "threshold": threshold,
+            "max_validation_false_positive_rate": max_fpr,
+            "validation_false_positive_rate": float(fpr[index]),
+            "validation_false_negative_rate": float(1 - tpr[index]),
+        })
+        return report
+
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("split", choices=["validation", "test"])
+    parser.add_argument("split", choices=["validation", "test", "calibrate"])
+    parser.add_argument("--max-validation-fpr", type=float, help="Validation false-positive cap (0 to 1).")
     args = parser.parse_args()
+    if args.split == "calibrate":
+        if args.max_validation_fpr is None or not 0 <= args.max_validation_fpr <= 1:
+            parser.error("calibrate requires --max-validation-fpr between 0 and 1.")
+    elif args.max_validation_fpr is not None:
+        parser.error("--max-validation-fpr is only used with calibrate.")
+
     device = mps_device()
     if args.split == "validation":
         validation = VerificationSet("validation")
         report = validation.evaluate(load_model(BASE, device))
         path = METRICS / "baseline.json"
+    elif args.split == "calibrate":
+        path = FINE_TUNED / "calibration.json"
+        previous = json.loads(path.read_text(encoding="utf-8"))
+        validation = VerificationSet("validation")
+        scores = validation.scores(load_model(FINE_TUNED, device))
+        report = validation.calibrate(scores, args.max_validation_fpr)
+        report["best_checkpoint"] = previous["best_checkpoint"]
     else:
         test = VerificationSet("test")
         report = {}

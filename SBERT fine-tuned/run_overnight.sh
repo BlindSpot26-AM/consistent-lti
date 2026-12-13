@@ -13,21 +13,25 @@ case "$precision" in
 esac
 
 mkdir -p runs
-exec > >(tee -a runs/overnight.log) 2>&1
-printf '\nOvernight run started at %s\n' "$(date)"
-if [[ ! -f metrics/baseline.json ]]; then
-    "$python" evaluate.py validation
-fi
-if [[ ! -f "metrics/smoke-$precision.json" ]]; then
-    "$python" train.py --smoke --precision "$precision"
-fi
-train_args=(--precision "$precision")
-if [[ -n "${RESUME_CHECKPOINT:-}" ]]; then
-    train_args+=(--resume "$RESUME_CHECKPOINT")
-fi
-if [[ ! -f models/academic-style-v1/calibration.json ]]; then
-    "$python" train.py "${train_args[@]}"
-fi
-"$python" inference.py
-"$python" evaluate.py test
-printf 'Overnight run completed at %s\n' "$(date)"
+
+run_training() {
+    printf '\nOvernight run started at %s\n' "$(date)"
+    if [[ ! -f metrics/baseline.json ]]; then
+        "$python" evaluate.py validation
+    fi
+    if [[ ! -f "metrics/smoke-$precision.json" ]]; then
+        "$python" train.py --smoke --precision "$precision"
+    fi
+    local train_args=(--precision "$precision")
+    if [[ -n "${RESUME_CHECKPOINT:-}" ]]; then
+        train_args+=(--resume "$RESUME_CHECKPOINT")
+    fi
+    if [[ ! -f models/academic-style-v1/calibration.json ]]; then
+        "$python" train.py "${train_args[@]}"
+    fi
+    "$python" inference.py
+    "$python" evaluate.py test
+    printf 'Overnight run completed at %s\n' "$(date)"
+}
+
+run_training 2>&1 | tee -a runs/overnight.log

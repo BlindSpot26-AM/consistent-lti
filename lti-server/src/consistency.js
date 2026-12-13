@@ -57,6 +57,43 @@ async function supabaseRequest(resource, options) {
   return response.json();
 }
 
+function hasWritingHistoryConfiguration() {
+  return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+async function compareWriting({ issuer, studentId, text }) {
+  const query = new URLSearchParams({
+    select: "id",
+    lti_user_id: `eq.${studentId}`,
+    lti_issuer: `eq.${issuer}`,
+    limit: "1",
+  });
+  const [student] = await supabaseRequest(`students?${query}`);
+  const matches = student
+    ? await supabaseRequest("rpc/match_student_submissions", {
+        method: "POST",
+        body: JSON.stringify({
+          query_embedding: await embed(text),
+          target_student_id: student.id,
+          match_count: matchCount,
+        }),
+      })
+    : [];
+  const similarities = matches.map(({ similarity }) => similarity);
+  if (!similarities.every(Number.isFinite)) {
+    throw new Error("Invalid similarity from Supabase");
+  }
+  const average = similarities.length
+    ? similarities.reduce((sum, similarity) => sum + similarity, 0) / similarities.length
+    : null;
+  return {
+    consistencyScore:
+      average === null ? null : Math.round(Math.min(1, Math.max(0, average)) * 100),
+    comparedSubmissions: similarities.length,
+    embeddingMode: "test",
+  };
+}
+
 async function canScoreStudent(lti, token, studentId) {
   const roles = token.platformContext?.roles || [];
   if (token.user === studentId && roles.includes(learnerRole)) return true;
@@ -110,48 +147,22 @@ function consistencyHandler(lti) {
       return res.status(503).json({ error: "Could not verify course membership" });
     }
 
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (!hasWritingHistoryConfiguration()) {
       return res.status(503).json({ error: "Supabase is not configured" });
     }
 
     try {
-      const query = new URLSearchParams({
-        select: "id",
-        lti_user_id: `eq.${studentId}`,
-        lti_issuer: `eq.${token.iss}`,
-        limit: "1",
-      });
-      const [student] = await supabaseRequest(`students?${query}`);
-      const matches = student
-        ? await supabaseRequest("rpc/match_student_submissions", {
-            method: "POST",
-            body: JSON.stringify({
-              query_embedding: await embed(text),
-              target_student_id: student.id,
-              match_count: matchCount,
-            }),
-          })
-        : [];
-
-      const similarities = matches.map(({ similarity }) => similarity);
-      if (!similarities.every(Number.isFinite)) {
-        throw new Error("Invalid similarity from Supabase");
-      }
-      const average = similarities.length
-        ? similarities.reduce((sum, similarity) => sum + similarity, 0) /
-          similarities.length
-        : null;
-
-      return res.json({
-        consistencyScore:
-          average === null ? null : Math.round(Math.min(1, Math.max(0, average)) * 100),
-        comparedSubmissions: similarities.length,
-        embeddingMode: "test",
-      });
+      return res.json(await compareWriting({ issuer: token.iss, studentId, text }));
     } catch {
       return res.status(502).json({ error: "Could not compare writing history" });
     }
   };
 }
 
-module.exports = { consistencyHandler };
+module.exports = {
+  compareWriting,
+  consistencyHandler,
+  embed,
+  hasWritingHistoryConfiguration,
+  maxTextLength,
+};

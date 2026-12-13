@@ -1,0 +1,38 @@
+{
+  "seed": 42,
+  "source_essays": 997,
+  "excluded_short_essays": 3,
+  "excluded_duplicate_chunks": 580,
+  "splits": {
+    "train": {
+      "students": 313,
+      "students_with_across_essay_pairs": 224,
+      "chunks": 2988,
+      "chunk_word_count_min": 86,
+      "chunk_word_count_median": 207,
+      "chunk_word_count_max": 220,
+      "positive_pairs": 14987,
+      "negative_pairs": 0
+    },
+    "validation": {
+      "students": 39,
+      "students_with_across_essay_pairs": 28,
+      "chunks": 293,
+      "chunk_word_count_min": 130,
+      "chunk_word_count_median": 206,
+      "chunk_word_count_max": 220,
+      "positive_pairs": 761,
+      "negative_pairs": 761
+    },
+    "test": {
+      "students": 39,
+      "students_with_across_essay_pairs": 24,
+      "chunks": 320,
+      "chunk_word_count_min": 119,
+      "chunk_word_count_median": 212,
+      "chunk_word_count_max": 220,
+      "positive_pairs": 1203,
+      "negative_pairs": 1203
+    }
+  }
+}

@@ -139,6 +139,37 @@ LMS_KEYSET_URL=https://canvas.instructure.com/api/lti/security/jwks
 
 ---
 
+## Canvas Document Processor
+
+Enable Canvas's Document Processor feature and add the `ActivityAssetProcessor`
+placement to the existing LTI key. Use `LtiDeepLinkingRequest` and set its
+target link URI to the tool's existing `/lti/launch` URL. Grant these scopes:
+
+- `https://purl.imsglobal.org/spec/lti/scope/noticehandlers`
+- `https://purl.imsglobal.org/spec/lti/scope/asset.readonly`
+- `https://purl.imsglobal.org/spec/lti/scope/report`
+
+From a Canvas text-entry or file-upload assignment, choose **Add Document
+Processing App**, select **Writing Fingerprint**, and save the assignment.
+When a student submits in Canvas, the tool verifies the signed submission
+notice, fetches the document, and posts a report to the assignment's
+**SpeedGrader** panel. Report previews are visible to instructors and carry
+zero priority. **View Report** opens a signed LTI launch with additional detail.
+The tool stores report summaries in its PostgreSQL database.
+
+The current model is a test stub. The report shows a demo score when Supabase
+has matching writing history, or a test status when history is unavailable.
+The processor supports Canvas text entries, TXT, text-based PDFs, and DOCX
+files up to 5 MB and 16,000 extracted characters.
+
+Canvas must be able to reach the tool's public keys and
+`/lti/document-processor/notices` endpoint. The notice URL defaults to
+`SERVER_URL` plus that path. In a local Docker setup,
+`DOCUMENT_PROCESSOR_NOTICE_URL` can point to the exact address Canvas reaches.
+`CANVAS_LTI_SERVICE_ORIGIN` allows a Canvas service origin when it differs
+from the registered OAuth endpoints, and `CANVAS_ASSET_STORAGE_ORIGIN` allows
+a separate HTTPS origin for signed asset download redirects.
+
 ## 🛠 Development Guide
 
 ### The "LTIaaS" Token Flow

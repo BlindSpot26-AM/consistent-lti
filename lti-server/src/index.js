@@ -5,6 +5,7 @@ const path = require("path");
 const lti = require("ltijs").Provider;
 const Database = require("ltijs-sequelize");
 const { consistencyHandler } = require("./consistency");
+const { registerDocumentProcessor } = require("./documentProcessor");
 
 // Database configuration
 const dbOptions = {
@@ -78,8 +79,11 @@ async function canvasFetch(endpoint) {
 }
 
 const setup = async () => {
+  const reviewDocumentReport = registerDocumentProcessor(lti, dbOptions);
+
   // LTI Launch Callback
   lti.onConnect(async (token, req, res) => {
+    if (await reviewDocumentReport(token, req, res)) return;
     console.log("----------------------------------------");
     console.log("✅ LTI Launch successful!");
     console.log("User:", token.user);
