@@ -1,0 +1,151 @@
+{
+  "configuration": {
+    "seed": 42,
+    "device": "mps",
+    "steps": 140,
+    "learning_rate": 1e-05,
+    "trainable_parameters": 7087872,
+    "train_chunks_per_essay": 2,
+    "history_limit": 20,
+    "negative_sampling": "Half topic-near different-author essays, half sampled at random."
+  },
+  "splits": {
+    "train": {
+      "authors": 224,
+      "essays": 624,
+      "chunks": 2615
+    },
+    "validation": {
+      "authors": 28,
+      "essays": 68,
+      "chunks": 240
+    },
+    "test": {
+      "authors": 24,
+      "essays": 59,
+      "chunks": 245
+    }
+  },
+  "validation": {
+    "genuine_flag_budget": 6,
+    "v1_current": {
+      "roc_auc": 0.90469210560041,
+      "eer": 0.19335511982570805,
+      "cutoff": 0.4432835280895233,
+      "genuine_essays": 68,
+      "different_author_comparisons": 1836,
+      "genuine_flag_count": 6,
+      "genuine_flag_rate": 0.08823529411764706,
+      "different_author_pass_count": 512,
+      "different_author_pass_rate": 0.2788671023965142
+    },
+    "v1_matched_budget": {
+      "roc_auc": 0.90469210560041,
+      "eer": 0.19335511982570805,
+      "cutoff": 0.4545165002346039,
+      "genuine_essays": 68,
+      "different_author_comparisons": 1836,
+      "genuine_flag_count": 6,
+      "genuine_flag_rate": 0.08823529411764706,
+      "different_author_pass_count": 490,
+      "different_author_pass_rate": 0.2668845315904139
+    },
+    "v2_selected": {
+      "step": 70,
+      "roc_auc": 0.9036828783801102,
+      "eer": 0.19389978213507625,
+      "cutoff": 0.4396340847015381,
+      "genuine_essays": 68,
+      "different_author_comparisons": 1836,
+      "genuine_flag_count": 6,
+      "genuine_flag_rate": 0.08823529411764706,
+      "different_author_pass_count": 404,
+      "different_author_pass_rate": 0.22004357298474944
+    },
+    "v2_trials": [
+      {
+        "step": 35,
+        "roc_auc": 0.9035066641035499,
+        "eer": 0.19117647058823528,
+        "cutoff": 0.43043631315231323,
+        "genuine_essays": 68,
+        "different_author_comparisons": 1836,
+        "genuine_flag_count": 6,
+        "genuine_flag_rate": 0.08823529411764706,
+        "different_author_pass_count": 468,
+        "different_author_pass_rate": 0.2549019607843137
+      },
+      {
+        "step": 70,
+        "roc_auc": 0.9036828783801102,
+        "eer": 0.19389978213507625,
+        "cutoff": 0.4396340847015381,
+        "genuine_essays": 68,
+        "different_author_comparisons": 1836,
+        "genuine_flag_count": 6,
+        "genuine_flag_rate": 0.08823529411764706,
+        "different_author_pass_count": 404,
+        "different_author_pass_rate": 0.22004357298474944
+      },
+      {
+        "step": 105,
+        "roc_auc": 0.9026095732410611,
+        "eer": 0.18899782135076254,
+        "cutoff": 0.40525850653648376,
+        "genuine_essays": 68,
+        "different_author_comparisons": 1836,
+        "genuine_flag_count": 6,
+        "genuine_flag_rate": 0.08823529411764706,
+        "different_author_pass_count": 425,
+        "different_author_pass_rate": 0.23148148148148148
+      },
+      {
+        "step": 140,
+        "roc_auc": 0.9000945149301551,
+        "eer": 0.19498910675381265,
+        "cutoff": 0.36007586121559143,
+        "genuine_essays": 68,
+        "different_author_comparisons": 1836,
+        "genuine_flag_count": 6,
+        "genuine_flag_rate": 0.08823529411764706,
+        "different_author_pass_count": 476,
+        "different_author_pass_rate": 0.25925925925925924
+      }
+    ]
+  },
+  "held_out_test": {
+    "v1_current": {
+      "roc_auc": 0.9472415472815158,
+      "eer": 0.12822402358142962,
+      "cutoff": 0.4432835280895233,
+      "genuine_essays": 59,
+      "different_author_comparisons": 1357,
+      "genuine_flag_count": 1,
+      "genuine_flag_rate": 0.01694915254237288,
+      "different_author_pass_count": 434,
+      "different_author_pass_rate": 0.3198231392778187
+    },
+    "v1_matched_validation_budget": {
+      "roc_auc": 0.9472415472815158,
+      "eer": 0.12822402358142962,
+      "cutoff": 0.4545165002346039,
+      "genuine_essays": 59,
+      "different_author_comparisons": 1357,
+      "genuine_flag_count": 1,
+      "genuine_flag_rate": 0.01694915254237288,
+      "different_author_pass_count": 414,
+      "different_author_pass_rate": 0.3050847457627119
+    },
+    "v2": {
+      "roc_auc": 0.94927744401284,
+      "eer": 0.13559322033898302,
+      "cutoff": 0.4396340847015381,
+      "genuine_essays": 59,
+      "different_author_comparisons": 1357,
+      "genuine_flag_count": 1,
+      "genuine_flag_rate": 0.01694915254237288,
+      "different_author_pass_count": 365,
+      "different_author_pass_rate": 0.26897568165070007
+    }
+  }
+}

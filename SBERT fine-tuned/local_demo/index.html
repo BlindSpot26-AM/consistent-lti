@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Writing Fingerprint · Local Demo</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; color: #171717; background: #fff; max-width: 780px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.6rem; margin-bottom: .2rem; }
+    h2 { font-size: 1.1rem; margin-top: 2rem; }
+    p { color: #444; }
+    label { display: block; font-weight: 600; margin: 1rem 0 .3rem; }
+    textarea { display: block; width: 100%; min-height: 140px; box-sizing: border-box; font: inherit; padding: .65rem; border: 1px solid #999; border-radius: 4px; resize: vertical; }
+    button { font: inherit; padding: .45rem .8rem; background: white; border: 1px solid #777; border-radius: 4px; cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .55; }
+    .sample { margin-bottom: 1rem; }
+    .sample button { margin-top: .4rem; }
+    #result { margin: 1.5rem 0; border: 1px solid #aaa; padding: 1rem; border-radius: 4px; }
+    #result strong { font-size: 1.8rem; }
+    #error { color: #a00; }
+    small { color: #555; }
+  </style>
+</head>
+<body>
+  <h1>Writing Fingerprint</h1>
+  <p>Local model demo. Paste past writing by one person, then a new sample to compare with it. Each sample needs at least 80 words. Your text stays on this Mac and is not saved by this app.</p>
+  <form id="form">
+    <h2>Past writing</h2>
+    <div id="history"></div>
+    <button type="button" id="add">Add another past sample</button>
+    <h2>New writing</h2>
+    <label for="current">New sample</label>
+    <textarea id="current" maxlength="16000" required placeholder="Paste the new writing here..."></textarea>
+    <p><button id="compare" type="submit">Compare writing</button></p>
+  </form>
+  <p id="error" role="alert" hidden></p>
+  <section id="result" aria-live="polite" hidden></section>
+  <p><small>The percentage is a calibrated estimate under a 50% same-author prior. It is not proof of authorship or a basis for an academic misconduct decision. The first comparison may take longer while the model loads.</small></p>
+  <script>
+    const token = "__DEMO_TOKEN__";
+    const historyNode = document.getElementById("history");
+    const errorNode = document.getElementById("error");
+    const resultNode = document.getElementById("result");
+    const compareButton = document.getElementById("compare");
+    let sampleNumber = 0;
+    function addSample() {
+      if (historyNode.children.length >= 10) return;
+      const index = ++sampleNumber;
+      const box = document.createElement("div");
+      box.className = "sample";
+      const label = document.createElement("label");
+      const area = document.createElement("textarea");
+      area.id = `past-${index}`;
+      area.maxLength = 16000;
+      area.required = true;
+      area.placeholder = "Paste an earlier essay here...";
+      label.htmlFor = area.id;
+      label.textContent = `Past sample ${index}`;
+      box.append(label, area);
+      if (index > 1) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Remove sample";
+        remove.addEventListener("click", () => box.remove());
+        box.append(remove);
+      }
+      historyNode.append(box);
+    }
+    document.getElementById("add").addEventListener("click", addSample);
+    addSample();
+    document.getElementById("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorNode.hidden = true;
+      resultNode.hidden = true;
+      const history = [...historyNode.querySelectorAll("textarea")].map((area) => area.value);
+      const current = document.getElementById("current").value;
+      const invalid = [...history, current].findIndex((value) => value.trim().split(/\s+/).filter(Boolean).length < 80);
+      if (invalid >= 0) {
+        errorNode.textContent = `${invalid < history.length ? `Past sample ${invalid + 1}` : "New sample"} needs at least 80 words.`;
+        errorNode.hidden = false;
+        return;
+      }
+      compareButton.disabled = true;
+      compareButton.textContent = "Comparing…";
+      try {
+        const response = await fetch("/api/compare", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Token": token },
+          body: JSON.stringify({ history, current }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Comparison failed.");
+        const percent = document.createElement("strong");
+        percent.textContent = `${data.probability}% estimated authorship match`;
+        const explanation = document.createElement("p");
+        explanation.textContent = `${data.interpretation}. Compared with ${data.compared_samples} past sample${data.compared_samples === 1 ? "" : "s"}.`;
+        resultNode.replaceChildren(percent, explanation);
+        resultNode.hidden = false;
+      } catch (error) {
+        errorNode.textContent = error.message || "Comparison failed.";
+        errorNode.hidden = false;
+      } finally {
+        compareButton.disabled = false;
+        compareButton.textContent = "Compare writing";
+      }
+    });
+  </script>
+</body>
+</html>

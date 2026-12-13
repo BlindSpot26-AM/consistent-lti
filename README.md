@@ -40,9 +40,9 @@ The test below uses essay embeddings compared with a claimed writer's history. D
 | v1, with whole-essay averaging | 0.947 | 12.8% | 1.7% | 32.0% |
 | v2, with whole-essay training and averaging | **0.949** | 13.6% | **1.7%** | **26.9%** |
 
-In this test, v2 raised ROC-AUC by **0.266** over the unmodified base model. Compared with v1 at the displayed operating points, v2 kept the same observed false-alarm rate (1 of 59 genuine essays) and reduced different-author misses from **434/1,357 to 365/1,357**, a **5.1 percentage point** drop. The equal-error rate did not improve from v1 to v2; the practical gain is at the chosen low-false-alarm operating point. The detailed results are in [`pooled_model_comparison.json`](SBERT%20fine-tuned/metrics/pooled_model_comparison.json) and [`v2_training_report.json`](SBERT%20fine-tuned/metrics/v2_training_report.json). Earlier chunk-pair results are in [`final_report.json`](SBERT%20fine-tuned/metrics/final_report.json); they use a different scoring unit and should not be compared directly with this table.
+In this test, v2 raised ROC-AUC by **0.266** over the unmodified base model. Compared with v1 at the displayed operating points, v2 kept the same observed false-alarm rate (1 of 59 genuine essays) and reduced different-author misses from **434/1,357 to 365/1,357**, a **5.1 percentage point** drop. The equal-error rate did not improve from v1 to v2; the practical gain is at the chosen low-false-alarm operating point. The detailed results are in [`pooled_model_comparison.json`](docs/evaluation/pooled_model_comparison.json) and [`v2_training_report.json`](docs/evaluation/v2_training_report.json). Earlier chunk-pair results are in [`final_report.json`](docs/evaluation/final_report.json); they use a different scoring unit and should not be compared directly with this table.
 
-On the same held-out essay-history comparisons, calibration reduced the class-balanced Brier score from **0.1036** when raw cosine was treated as a probability to **0.0966**. Log loss fell from **0.3427 to 0.3199**. ROC-AUC remained **0.949** before and after calibration. See [`v2_probability_calibration.json`](SBERT%20fine-tuned/metrics/v2_probability_calibration.json). These results are from one local dataset and split; the displayed percentages have not been validated as probabilities for a real school population.
+On the same held-out essay-history comparisons, calibration reduced the class-balanced Brier score from **0.1036** when raw cosine was treated as a probability to **0.0966**. Log loss fell from **0.3427 to 0.3199**. ROC-AUC remained **0.949** before and after calibration. See [`v2_probability_calibration.json`](docs/evaluation/v2_probability_calibration.json). These results are from one local dataset and split; the displayed percentages have not been validated as probabilities for a real school population.
 
 ## Run the local demo
 
@@ -88,7 +88,7 @@ The Document Processor verifies signed Canvas notices and only fetches assets fr
 - `SBERT fine-tuned/inference_service.py`: authenticated host-side embedding service
 - `SBERT fine-tuned/metrics/`: saved evaluations; aggregate results only
 
-The training archive contains student writing and is local project data. Do not publish raw essays, student identifiers, Supabase keys, or stored embeddings with a demo or model release.
+The published `docs/evaluation/` JSON files contain aggregate metrics only. Model weights and the local training metrics directory are not committed. The training archive contains student writing and is local project data. Do not publish raw essays, student identifiers, Supabase keys, or stored embeddings with a demo or model release.
 
 ## License
 
